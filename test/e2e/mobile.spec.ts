@@ -183,14 +183,14 @@ for (const mock of ["a", "b"] as const) {
 // The display (b) costs a scroll nothing: the page's glyphs are drawn once into strips the browser
 // scrolls itself. During two seconds of touch scrolling with no diagram on screen there is no draw
 // call, no texture upload and no bitmap handed over (the cursor's blink is off screen too); with the
-// diagram on screen only its strip is drawn again as its packets move.
+// diagram on screen its packets are drawn into its own small canvas, still with no texture upload.
 test("mock-up b: a touch scroll draws nothing while no diagram is on screen @mobile", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "touch input is CDP");
   await page.addInitScript(() => {
     const w = window as unknown as { __gl: { draw: number; tex: number; bitmap: number } };
     w.__gl = { draw: 0, tex: 0, bitmap: 0 };
     const P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
-    for (const k of ["drawArrays", "drawElements"]) { const f = P[k]; P[k] = function (this: unknown, ...a: unknown[]) { w.__gl.draw++; return f.apply(this, a); }; }
+    for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) { const f = P[k]; P[k] = function (this: unknown, ...a: unknown[]) { w.__gl.draw++; return f.apply(this, a); }; }
     for (const k of ["texImage2D", "texSubImage2D"]) { const f = P[k]; P[k] = function (this: unknown, ...a: unknown[]) { w.__gl.tex++; return f.apply(this, a); }; }
     const B = ImageBitmapRenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
     const t = B.transferFromImageBitmap; B.transferFromImageBitmap = function (this: unknown, ...a: unknown[]) { w.__gl.bitmap++; return t.apply(this, a); };
@@ -242,9 +242,10 @@ test("mock-up b: a touch scroll draws nothing while no diagram is on screen @mob
   const moving = await gl();
   expect(still.ticks).toBeGreaterThan(0);
   for (const [name, x] of [["still", still], ["scrolling", moving]] as const) {
-    // A tick touches the strips its packets are in (a drawing spans four or five 256 px strips).
-    expect(x.draw, `${name}: strip passes for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks * 4 + 8);
-    expect(x.tex, `${name}: uploads for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks * 3 + 8);
-    expect(x.bitmap, `${name}: bitmaps for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks * 4 + 8);
+    // A tick is one draw of the fx program into the drawing's own canvas (a packet in chunks of
+    // 128 cells), no texture upload, no strip.
+    expect(x.tex, `${name}: texture uploads during ${x.ticks} ticks`).toBe(0);
+    expect(x.draw, `${name}: draws for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks * 2 + 4);
+    expect(x.bitmap, `${name}: bitmaps for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks + 4);
   }
 });

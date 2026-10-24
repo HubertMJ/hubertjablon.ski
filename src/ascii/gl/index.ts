@@ -6,7 +6,9 @@
 // each and nothing else, into STRIPS: canvases in the page's own flow, each a slice of the page's
 // height, drawn once by one offscreen WebGL2 context and handed over as bitmaps. The browser then
 // scrolls them as it scrolls anything, with no work of ours: a scroll costs no draw, no upload, no
-// read. Only a strip whose cells changed is drawn again (a diagram's tick, the cursor, the page).
+// read. A strip is drawn again only when the page changed under it. What moves (a diagram's packets
+// and lit boxes, the cursor) is not in the strips at all: an fx program draws those cells from
+// uniforms into a clear canvas over the drawing's place, so a tick costs one small draw and no upload.
 // What stays on screen (the header, a popup, a toast) is the viewport layer, composed into one
 // small overlay canvas, clear elsewhere, drawn again only when it changes. The DOM under it all keeps
 // the links, the focus (shown as an inverted block in the strips), the selection and the screen reader.
@@ -29,7 +31,7 @@ const tone = (cls: string, ch: string): ReturnType<typeof toneOf> => {
   if (!t) { t = toneOf(cls, ch); tones.set(key, t); }
   return t;
 };
-import { COMPOSE, VERT } from "./shaders";
+import { COMPOSE, FX_FRAG, FX_MAX, FX_VERT, VERT } from "./shaders";
 
 export interface Display {
   destroy(): void;
@@ -53,7 +55,7 @@ const SEED = [...` !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\
 
 interface Prog { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 
-function program(gl: WebGL2RenderingContext, fs: string, uniforms: string[]): Prog | null {
+function program(gl: WebGL2RenderingContext, fs: string, uniforms: string[], vs = VERT): Prog | null {
   const sh = (type: number, src: string): WebGLShader | null => {
     const s = gl.createShader(type);
     if (!s) return null;
@@ -64,7 +66,7 @@ function program(gl: WebGL2RenderingContext, fs: string, uniforms: string[]): Pr
     console.warn("ascii display: shader", gl.getShaderInfoLog(s));
     return null;
   };
-  const v = sh(gl.VERTEX_SHADER, VERT), f = sh(gl.FRAGMENT_SHADER, fs);
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
   const p = gl.createProgram();
   if (!v || !f || !p) return null;
   gl.attachShader(p, v);
@@ -165,7 +167,8 @@ export function mountGl(opts: { still: boolean }): Display | null {
   const overlayCtx = overlay.getContext("bitmaprenderer");
   if (!overlayCtx) return null;
   const prog = program(gl, COMPOSE, ["uDocA", "uDocFg", "uDocBg", "uViewA", "uViewFg", "uViewBg", "uAtlas", "uCell", "uHeight", "uScroll", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg", "uOverlay"]);
-  if (!prog) return null;
+  const fxProg = program(gl, FX_FRAG, ["uFx", "uCell", "uSize", "uAtlas", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg"], FX_VERT);
+  if (!prog || !fxProg) return null;
   gl.bindVertexArray(gl.createVertexArray());
   const tex = { docA: texture(gl, gl.NEAREST), docFg: texture(gl, gl.NEAREST), docBg: texture(gl, gl.NEAREST), viewA: texture(gl, gl.NEAREST), viewFg: texture(gl, gl.NEAREST), viewBg: texture(gl, gl.NEAREST), atlas: texture(gl, gl.LINEAR), none: texture(gl, gl.NEAREST) };
   gl.bindTexture(gl.TEXTURE_2D, tex.none);
@@ -178,7 +181,11 @@ export function mountGl(opts: { still: boolean }): Display | null {
   for (const ch of SEED) cs.index(ch);
   const doc = new Layer(1, 1), view = new Layer(1, 1);
   const rd: Reader = { cs, cw: CELL_PX.w, ch: CELL_PX.h, doc, view, skip: (el) => el.matches(SKIP), fixed: [], cursorAfter: ".hero__lead, main h1", cursor: null };
-  const grids = new Map<HTMLElement, { g: Grid; over?: Over; /** The document rows the last frame's overlay touched. */ rows?: [number, number] }>();
+  // The diagrams: the drawing itself is in the document layer (drawn when it is new); what moves
+  // over it each tick is drawn by the fx program into a clear canvas over the drawing's place, from
+  // uniforms: a tick costs no texture upload and no strip, only that one small draw.
+  const grids = new Map<HTMLElement, { g: Grid; /** The drawing the document layer holds, until a new one. */ drawn: Grid | null; over?: Over; canvas: HTMLCanvasElement; ctx: ImageBitmapRenderingContext; cells: Float32Array; n: number }>();
+  const fxCells = new Float32Array(FX_MAX * 4);
   // The strips: canvases down the page, each STRIP px tall, in a layer over the page, each taking
   // the GL canvas's drawing as a bitmap (no copy: the buffer itself moves over); and for each, the
   // document rows in it that changed since it was last drawn.
@@ -281,8 +288,8 @@ export function mountGl(opts: { still: boolean }): Display | null {
     overlay.dataset.read = (performance.now() - t0).toFixed(1);
     overlay.dataset.reads = String(Number(overlay.dataset.reads ?? 0) + 1);
     overlay.dataset.readLog = `${overlay.dataset.readLog ?? ""} ${Math.round(t0)}:${overlay.dataset.why ?? "start"}`.slice(-400);
-    for (const [pre, g] of grids) if (pre.isConnected) drawGrid(pre, g.g, g.over);
-    if (rd.cursor && cursorOn && !opts.still) doc.glyph(rd.cursor[0], rd.cursor[1], cs.index("█"), TEXT);
+    for (const [pre, g] of grids) if (pre.isConnected) { drawGrid(pre, g.g); g.drawn = g.g; placeFx(pre, g.canvas); }
+    placeCursor();
     marks = [];
     layStrips(height);
     docDirty = false;
@@ -305,33 +312,130 @@ export function mountGl(opts: { still: boolean }): Display | null {
     viewDirty = false;
     viewUp = true;
   };
-  const drawGrid = (pre: HTMLElement, g: Grid, over?: Over, whole = true): void => {
+  /** The cursor's canvas: one cell, at the cursor's place in the page. */
+  const cursorCanvas = document.createElement("canvas");
+  cursorCanvas.className = "ascii-fx";
+  const cursorCtx = cursorCanvas.getContext("bitmaprenderer");
+  const placeCursor = (): void => {
+    if (!rd.cursor || opts.still || !cursorCtx) { cursorCanvas.remove(); return; }
+    if (!cursorCanvas.isConnected) stripsEl.append(cursorCanvas);
+    cursorCanvas.style.setProperty("left", `${rd.cursor[1] * CELL_PX.w}px`);
+    cursorCanvas.style.setProperty("top", `${rd.cursor[0] * CELL_PX.h}px`);
+    cursorCanvas.style.setProperty("width", `${CELL_PX.w}px`);
+    cursorCanvas.style.setProperty("height", `${CELL_PX.h}px`);
+    cursorCanvas.width = Math.round(CELL_PX.w * dpr); cursorCanvas.height = Math.round(CELL_PX.h * dpr);
+    drawCursor();
+  };
+  const drawCursor = (): void => {
+    if (!cursorCtx || !cursorCanvas.isConnected) return;
+    const w = cursorCanvas.width, h = cursorCanvas.height;
+    if (glCanvas.width !== w || glCanvas.height !== h) { glCanvas.width = w; glCanvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (cursorOn) {
+      gl.useProgram(fxProg.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex.atlas);
+      gl.uniform1i(fxProg.u.uAtlas, 0);
+      gl.uniform2f(fxProg.u.uCell, w, h);
+      gl.uniform2f(fxProg.u.uSize, w, h);
+      gl.uniform1i(fxProg.u.uAtlasCols, ATLAS_COLS);
+      gl.uniform1i(fxProg.u.uBoldRow, atlasRows);
+      gl.uniform1f(fxProg.u.uAtlasRows, atlasRows * 2);
+      gl.uniform1i(fxProg.u.uRampN, ramp.length);
+      gl.uniform1fv(fxProg.u.uInk, Float32Array.from({ length: 24 }, (_, i) => ink[i] ?? 1));
+      gl.uniform3fv(fxProg.u.uBg, BG);
+      fxCells.fill(0);
+      fxCell(fxCells, 0, 0, 0, cs.index("█"), false, 0, TEXT);
+      gl.uniform4fv(fxProg.u.uFx, fxCells);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 1);
+    }
+    cursorCtx.transferFromImageBitmap(glCanvas.transferToImageBitmap());
+    frames++;
+  };
+
+  /** The drawing itself into the document layer, where its <pre> is laid out. */
+  const drawGrid = (pre: HTMLElement, g: Grid): void => {
     const rect = pre.getBoundingClientRect();
     if (!rect.width) return;
     const [r0, c0] = cells(rd, rect, scrollY);
     doc.erase(r0, c0, r0 + g.rows - 1, c0 + g.w - 1);
     for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.w; c++) {
-      let ch = g.get(r, c), k = g.cls(r, c);
-      const o = over?.get(r * g.w + c);
-      if (o) { if (o[0] !== null) ch = o[0]; k = o[1]; }
-      if (ch === " " && !/\b(fill|inv)\b/.test(k)) continue;
+      const ch = g.get(r, c), k = g.cls(r, c);
+      if (ch === " ") continue;
       const t = tone(k, ch);
       if (t.bg) doc.fill(r0 + r, c0 + c, r0 + r, c0 + c, t.bg);
       if (t.lum > 0) doc.light(r0 + r, c0 + c, t.lum, t.fg);
-      else if (ch !== " ") doc.glyph(r0 + r, c0 + c, cs.index(ch), t.fg, t.bold);
+      else doc.glyph(r0 + r, c0 + c, cs.index(ch), t.fg, t.bold);
     }
-    // What goes up and is drawn again: the whole drawing when it is new, else only the rows this
-    // frame's overlay touches and the rows the last one did (a packet moves a cell or two a frame).
-    const entry = grids.get(pre);
-    let lo = Infinity, hi = -Infinity;
-    for (const i of over?.keys() ?? []) { const r = r0 + Math.floor(i / g.w); lo = Math.min(lo, r); hi = Math.max(hi, r); }
-    const prev = entry?.rows;
-    if (whole) changed(r0, r0 + g.rows - 1);
-    else {
-      if (prev) changed(prev[0], prev[1]);
-      if (hi >= lo) changed(lo, hi);
+    changed(r0, r0 + g.rows - 1);
+  };
+  /** The fx canvas over a drawing: at the drawing's place in the page, its size. */
+  const placeFx = (pre: HTMLElement, canvas: HTMLCanvasElement): void => {
+    const rect = pre.getBoundingClientRect();
+    const [r0, c0] = cells(rd, rect, scrollY);
+    const g = grids.get(pre)?.g;
+    const w = (g?.w ?? 0) * CELL_PX.w, h = (g?.rows ?? 0) * CELL_PX.h;
+    canvas.style.setProperty("left", `${c0 * CELL_PX.w}px`);
+    canvas.style.setProperty("top", `${r0 * CELL_PX.h}px`);
+    canvas.style.setProperty("width", `${w}px`);
+    canvas.style.setProperty("height", `${h}px`);
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+  };
+  /** A cell for the fx program: column, row, glyph (or a light) with its weight, its colour. */
+  const fxCell = (out: Float32Array, i: number, c: number, r: number, glyph: number, bold: boolean, lum: number, fg: [number, number, number]): void => {
+    out[i * 4] = c; out[i * 4 + 1] = r;
+    out[i * 4 + 2] = glyph * 512 + (bold ? 256 : 0) + Math.round(Math.max(0, Math.min(1, lum)) * 255);
+    out[i * 4 + 3] = fg[0] * 65536 + fg[1] * 256 + fg[2];
+  };
+  /** What moves over a drawing this tick (its frame's overlay), drawn into its fx canvas. */
+  const drawFx = (pre: HTMLElement, g: Grid, over: Over | undefined): void => {
+    const e = grids.get(pre);
+    if (!e) return;
+    let n = 0;
+    const need = over?.size ?? 0;
+    if (e.cells.length < need * 4) e.cells = new Float32Array(need * 4);
+    for (const [i, [chOver, k]] of over ?? []) {
+      const r = Math.floor(i / g.w), c = i - r * g.w;
+      const ch = chOver ?? g.get(r, c);
+      if (ch === " " && !/\b(fill|inv)\b/.test(k)) continue;
+      const t = tone(k, ch);
+      if (t.lum > 0) fxCell(e.cells, n++, c, r, 0, false, t.lum, t.fg);
+      else if (ch !== " ") fxCell(e.cells, n++, c, r, cs.index(ch), t.bold, 0, t.fg);
     }
-    if (entry) entry.rows = hi >= lo ? [lo, hi] : undefined;
+    e.n = n;
+    if (cs.dirty) uploadAtlas();
+    const w = e.canvas.width, h = e.canvas.height;
+    if (!w || !h) return;
+    if (glCanvas.width !== w || glCanvas.height !== h) { glCanvas.width = w; glCanvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (n) {
+      gl.useProgram(fxProg.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex.atlas);
+      gl.uniform1i(fxProg.u.uAtlas, 0);
+      gl.uniform2f(fxProg.u.uCell, CELL_PX.w * dpr, CELL_PX.h * dpr);
+      gl.uniform2f(fxProg.u.uSize, w, h);
+      gl.uniform1i(fxProg.u.uAtlasCols, ATLAS_COLS);
+      gl.uniform1i(fxProg.u.uBoldRow, atlasRows);
+      gl.uniform1f(fxProg.u.uAtlasRows, atlasRows * 2);
+      gl.uniform1i(fxProg.u.uRampN, ramp.length);
+      gl.uniform1fv(fxProg.u.uInk, Float32Array.from({ length: 24 }, (_, i) => ink[i] ?? 1));
+      gl.uniform3fv(fxProg.u.uBg, BG);
+      for (let at = 0; at < n; at += FX_MAX) {
+        const count = Math.min(FX_MAX, n - at);
+        fxCells.fill(0);
+        fxCells.set(e.cells.subarray(at * 4, (at + count) * 4));
+        gl.uniform4fv(fxProg.u.uFx, fxCells);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+      }
+    }
+    e.ctx.transferFromImageBitmap(glCanvas.transferToImageBitmap());
+    frames++;
   };
 
   /** One pass of the program over the GL canvas: a strip of the page, or the overlay. */
@@ -370,12 +474,11 @@ export function mountGl(opts: { still: boolean }): Display | null {
     if (cs.dirty) uploadAtlas();
     if (viewDirty) rebuildView();
     // The cursor, where the hero's words end: a block that blinks, as a terminal's does, while its
-    // row is on screen (off it, nothing is drawn for it).
+    // row is on screen (off it, nothing is drawn for it): one fx cell of its own, not the page's.
     const cursorY = rd.cursor ? rd.cursor[0] * CELL_PX.h - scrollY : -1;
     if (rd.cursor && !opts.still && now - cursorT > 530 && cursorY > -CELL_PX.h && cursorY < cssH) {
       cursorT = now; cursorOn = !cursorOn;
-      if (cursorOn) doc.glyph(rd.cursor[0], rd.cursor[1], cs.index("█"), TEXT); else doc.erase(rd.cursor[0], rd.cursor[1], rd.cursor[0], rd.cursor[1]);
-      changed(rd.cursor[0], rd.cursor[0]);
+      drawCursor();
     }
     if (!docUp && !viewUp && !dirtyStrips.size && !allStrips) return;
     // Only what changed goes up again: the document layer's changed rows, or the viewport layer.
@@ -458,11 +561,24 @@ export function mountGl(opts: { still: boolean }): Display | null {
   const display: Display = {
     fontPx: px,
     grid(pre, g, over) {
-      const was = grids.get(pre);
-      grids.set(pre, { g, over, rows: was?.rows });
-      // The same drawing with nothing over it, again: nothing to draw.
-      if (was && was.g === g && !was.over?.size && !over?.size) return;
-      if (!docDirty) drawGrid(pre, g, over, !was || was.g !== g);
+      let e = grids.get(pre);
+      if (!e) {
+        const canvas = document.createElement("canvas");
+        canvas.className = "ascii-fx";
+        const ctx = canvas.getContext("bitmaprenderer");
+        if (!ctx) return;
+        stripsEl.append(canvas);
+        e = { g, drawn: null, over, canvas, ctx, cells: new Float32Array(0), n: 0 };
+        grids.set(pre, e);
+      }
+      const fresh = e.drawn !== g;
+      e.g = g;
+      // A new drawing goes into the page (its strips drawn again); what moves over it is the fx
+      // canvas's alone, drawn again only while something is over it.
+      if (fresh && !docDirty) { drawGrid(pre, g); e.drawn = g; placeFx(pre, e.canvas); }
+      if (!fresh && !e.over?.size && !over?.size) { e.over = over; return; }
+      e.over = over;
+      if (!docDirty) drawFx(pre, g, over);
       // The diagrams' ticks drawn, for the tests (what a tick may cost is bounded per tick).
       overlay.dataset.ticks = String(Number(overlay.dataset.ticks ?? 0) + 1);
     },

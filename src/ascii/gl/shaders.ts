@@ -76,3 +76,71 @@ void main(){
   float m = texture(uAtlas, vec2((float(col) + lc.x)/float(uAtlasCols), (float(row) + lc.y)/uAtlasRows)).a;
   o = vec4(mix(bg, min(fg*k, vec3(1.)), m), 1.);
 }`;
+
+/** The fx program: what moves in a drawing (packets, a lit box's frame and fill, the cursor) drawn as
+ * one quad per cell from a uniform array, no buffer and no texture but the atlas, into a clear canvas
+ * over the drawing. A cell: (column, row, glyph*512 + bold*256 + light*255 (0..255), colour as
+ * r*65536 + g*256 + b). Up to FX_MAX cells a draw. */
+export const FX_MAX = 128;
+export const FX_VERT = `#version 300 es
+precision highp float;
+uniform vec4 uFx[${FX_MAX}];
+uniform vec2 uCell;       // device pixels per cell
+uniform vec2 uSize;       // the canvas in device pixels
+out vec2 vUv;
+flat out int vGlyph;
+flat out float vLum;
+flat out vec3 vCol;
+void main(){
+  vec4 c = uFx[gl_InstanceID];
+  int v = gl_VertexID;
+  vec2 corner = vec2((v == 1 || v == 2 || v == 4) ? 1. : 0., (v == 2 || v == 4 || v == 5) ? 1. : 0.);
+  vUv = corner;
+  vec2 px = (c.xy + corner)*uCell;
+  gl_Position = vec4(px.x/uSize.x*2. - 1., 1. - px.y/uSize.y*2., 0., 1.);
+  int packed = int(c.z + .5);
+  vGlyph = packed/512 + ((packed/256) % 2)*32768;
+  vLum = float(packed % 256)/255.;
+  int col = int(c.w + .5);
+  vCol = vec3(float(col/65536), float((col/256) % 256), float(col % 256))/255.;
+}`;
+export const FX_FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uAtlas;
+uniform int uAtlasCols;
+uniform int uBoldRow;
+uniform float uAtlasRows;
+uniform int uRampN;
+uniform float uInk[24];
+uniform vec3 uBg;
+in vec2 vUv;
+flat in int vGlyph;
+flat in float vLum;
+flat in vec3 vCol;
+out vec4 o;
+void main(){
+  int g = vGlyph % 32768;
+  bool bold = vGlyph >= 32768;
+  float k = 1.;
+  if(g == 0){
+    // A light: the ramp glyph its brightness earns, as in the compose program.
+    float v = vLum;
+    const float th = 0.03;
+    if(v > th){
+      float x = pow((v - th)/(1. - th), 0.85)*float(uRampN);
+      int b = int(min(floor(x), float(uRampN - 1)));
+      float want = mix(uInk[0], uInk[uRampN - 1], x/float(uRampN));
+      g = 1 + b; k = clamp(want/max(uInk[b], 0.02), 0.7, 1.4);
+      const float th2 = 0.12;
+      if(v < th2){
+        float p = pow((v - th)/(th2 - th), 0.6);
+        if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy/4.), vec2(0.06711056, 0.00583715)))) > p) g = 0;
+      }
+    }
+  }
+  if(g == 0){ o = vec4(uBg, 1.); return; }
+  int row = g/uAtlasCols + (bold ? uBoldRow : 0), col = g - (g/uAtlasCols)*uAtlasCols;
+  float m = texture(uAtlas, vec2((float(col) + vUv.x)/float(uAtlasCols), (float(row) + vUv.y)/uAtlasRows)).a;
+  o = vec4(mix(uBg, min(vCol*k, vec3(1.)), m), 1.);
+}`;

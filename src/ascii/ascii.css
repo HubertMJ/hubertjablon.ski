@@ -54,6 +54,8 @@ html.ascii *, html.ascii *::before, html.ascii *::after { border-radius: 0 !impo
  * overlay: what stays on screen (the header, a popup, a toast), clear elsewhere, fixed over them. */
 .ascii-strips { position: absolute; top: 0; left: 0; width: 100%; z-index: 2147482998; pointer-events: none; background: var(--bg); overflow: hidden; }
 .ascii-strip { position: absolute; left: 0; display: block; }
+/* Over a drawing's place: what moves in it (packets, lit boxes), and the cursor's cell. */
+.ascii-fx { position: absolute; display: block; }
 .ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100vh; height: 100lvh; display: block; pointer-events: none; }
 html.ascii-gl body { position: relative; }
 html.ascii-gl body::after { display: none; }

@@ -447,3 +447,119 @@ test("the entry diagram draws in its own fonts and keeps its clearances at every
     expect(problems, `at ${width}`).toEqual([]);
   }
 });
+
+// ASCII mode's display (src/ascii/gl): with WebGL2 the mode's background is a real character-cell
+// display, "the way in" as a lit room drawn in LabMono glyphs by the GPU, fetched only when the mode
+// turns on; without it the CSS field stands in; with reduced motion one frame stands still.
+test.describe("ASCII mode's display", () => {
+  const watch = (page: Parameters<Parameters<typeof test>[2]>[0]["page"]): string[] => {
+    const errors: string[] = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(e.message));
+    return errors;
+  };
+  // How many of a 64x64 sample of the canvas's pixels are lit, read right after a frame is drawn
+  // (the drawing buffer is there until the frame is composited).
+  const lit = (page: Parameters<Parameters<typeof test>[2]>[0]["page"]) => page.locator("canvas.ascii-screen").evaluate((c: HTMLCanvasElement) => new Promise<number>((res) => {
+    const seen = c.dataset.frames;
+    const tick = (): void => {
+      if (c.dataset.frames === seen) { requestAnimationFrame(tick); return; }
+      const o = document.createElement("canvas");
+      o.width = 64; o.height = 64;
+      const x = o.getContext("2d")!;
+      x.drawImage(c, 0, 0, 64, 64);
+      const d = x.getImageData(0, 0, 64, 64).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++;
+      res(n);
+    };
+    requestAnimationFrame(tick);
+  }));
+
+  test("draws the room in glyphs, at 30 frames a second at most, pauses while hidden, and is gone with the mode", async ({ page }) => {
+    const errors = watch(page);
+    const chunks: string[] = [];
+    page.on("request", (r) => { if (/\/site-assets\/gl-/.test(r.url())) chunks.push(r.url()); });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    expect(chunks, "a normal visit never fetches the display").toEqual([]);
+    await page.goto("/?ascii=1");
+    const canvas = page.locator("canvas.ascii-screen");
+    await expect(canvas).toHaveAttribute("data-state", "live");
+    expect(chunks).toHaveLength(1);
+    await expect(page.locator("html")).toHaveClass(/ascii-gl/);
+    await expect(page.locator(".ascii-bg")).toHaveCount(0);
+    // The page's text is set on the display's cell: one line is one cell tall, at the font size the
+    // display measured for LabMono.
+    expect(await page.evaluate(() => getComputedStyle(document.body).lineHeight)).toBe("16px");
+    expect(parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ascii-font")))).toBeGreaterThan(12);
+    // Something is drawn: part of the canvas is lit, not all of it.
+    const n = await lit(page);
+    expect(n).toBeGreaterThan(40);
+    expect(n).toBeLessThan(64 * 64 - 40);
+    // It keeps drawing, no faster than 30 a second; and the page under it never moves on its own.
+    const f0 = Number(await canvas.getAttribute("data-frames"));
+    await page.waitForTimeout(1000);
+    const f1 = Number(await canvas.getAttribute("data-frames"));
+    expect(f1 - f0).toBeGreaterThan(5);
+    expect(f1 - f0).toBeLessThanOrEqual(34);
+    expect(await page.evaluate(() => [scrollY, document.documentElement.scrollWidth <= innerWidth])).toEqual([0, true]);
+    // The page behind it is still the page: it scrolls (the display is the viewport's height, the
+    // document is not) and its links take the pointer.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight * 2)).toBe(true);
+    await page.locator('.site-nav a[href="#about"]').click();
+    await expect(page).toHaveURL(/#about$/);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    // Hidden, it stops.
+    await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+    await page.waitForTimeout(150);
+    const f2 = Number(await canvas.getAttribute("data-frames"));
+    await page.waitForTimeout(400);
+    expect(Number(await canvas.getAttribute("data-frames"))).toBe(f2);
+    await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => false }); document.dispatchEvent(new Event("visibilitychange")); });
+    await expect.poll(() => canvas.getAttribute("data-frames").then(Number)).toBeGreaterThan(f2);
+    // Off: nothing of it left.
+    await page.keyboard.type("ascii");
+    await expect(page.locator("html")).not.toHaveClass(/ascii/);
+    await expect(canvas).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ascii-font"))).toBe("");
+    expect(await page.evaluate(() => getComputedStyle(document.body).lineHeight)).not.toBe("16px");
+    expect(errors).toEqual([]);
+  });
+
+  test("without WebGL2 the mode keeps its CSS field", async ({ page }) => {
+    const errors = watch(page);
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind === "webgl2" ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+      } as typeof get;
+    });
+    await page.goto("/?ascii=1");
+    await expect(page.locator("html")).toHaveClass(/ascii/);
+    await expect(page.locator(".ascii-bg")).toHaveCount(1);
+    await expect(page.locator("canvas.ascii-screen")).toHaveCount(0);
+    await expect(page.locator("html")).not.toHaveClass(/ascii-gl/);
+    await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Cloudflare edge");
+    await page.keyboard.type("ascii");
+    await expect(page.locator(".ascii-bg")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("with reduced motion the display draws one frame and stands still", async ({ page }) => {
+    const errors = watch(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/?ascii=1");
+    const canvas = page.locator("canvas.ascii-screen");
+    await expect(canvas).toHaveAttribute("data-state", "still");
+    await page.waitForTimeout(600);
+    // One frame, and one more at most when the font arrived; then nothing.
+    const f = Number(await canvas.getAttribute("data-frames"));
+    expect(f).toBeGreaterThanOrEqual(1);
+    expect(f).toBeLessThanOrEqual(2);
+    await page.waitForTimeout(500);
+    expect(Number(await canvas.getAttribute("data-frames"))).toBe(f);
+    expect(errors).toEqual([]);
+  });
+});

@@ -3,11 +3,13 @@
 // times, on a phone) turns it on or off, and ?ascii=1 / ?ascii=0 in a link does the same. The choice is
 // stored under one key on the origin, so it follows the visitor from page to page.
 //
-// What it changes: the stylesheet's html.ascii block re-skins the page as a terminal; this module adds
-// a slow ASCII field behind it, a block-letter banner over the title, and turns every diagram (any SVG
-// with g[data-node]) into a character drawing that follows the SVG's own state each frame. The SVG
-// stays in the page, visually hidden, so screen readers, keyboard focus and click handlers keep using
-// it; the drawing shows the focused node and passes clicks on a box to its node.
+// What it changes: the stylesheet's html.ascii block re-skins the page as a terminal; this module puts
+// a character-cell display behind it (./gl: the way in as a lit room, ray-marched and written in
+// glyphs by the GPU, fetched only now; a slow CSS field where there is no WebGL2), a block-letter
+// banner over the title, and turns every diagram (any SVG with g[data-node]) into a character drawing
+// that follows the SVG's own state each frame. The SVG stays in the page, visually hidden, so screen
+// readers, keyboard focus and click handlers keep using it; the drawing shows the focused node and
+// passes clicks on a box to its node.
 //
 // The same directory is copied into every repository that serves a page of the site.
 
@@ -85,9 +87,28 @@ let watch: MutationObserver | null = null;
 let banner = "";
 const cleanups: (() => void)[] = [];
 
-function mount(): void {
-  const still = calm();
-  // The field behind everything.
+let mountGen = 0;
+
+/** The display behind the page: the GPU one (./gl, fetched now, not before) where WebGL2 is there,
+ * else the slow CSS field. Whichever it is, it is gone again with the mode. */
+async function mountDisplay(still: boolean): Promise<void> {
+  const gen = ++mountGen;
+  let display: { destroy(): void } | null = null;
+  try {
+    display = (await import("./gl")).mountGl({ still });
+  } catch {
+    display = null; // the chunk did not arrive, or the GPU refused: the field below stands in
+  }
+  // The mode may have been turned off, or off and on, while the chunk was on its way.
+  if (gen !== mountGen || !root.classList.contains("ascii")) { display?.destroy(); return; }
+  if (display) {
+    root.classList.add("ascii-gl");
+    const d = display;
+    cleanups.push(() => { d.destroy(); root.classList.remove("ascii-gl"); });
+  } else mountField(still);
+}
+
+function mountField(still: boolean): void {
   const bg = document.createElement("pre");
   bg.className = "ascii-bg";
   bg.setAttribute("aria-hidden", "true");
@@ -110,6 +131,11 @@ function mount(): void {
   };
   field();
   if (!still) timers.push(window.setInterval(() => { if (!document.hidden) field(); }, 100));
+}
+
+function mount(): void {
+  const still = calm();
+  void mountDisplay(still);
 
   // The banner over the page's title.
   const h1 = document.querySelector("main h1");

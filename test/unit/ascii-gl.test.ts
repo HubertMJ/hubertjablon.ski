@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CANDIDATES, CELL, DIRECTIONS, chooseRamp, due, fontPx, pickDpr } from "../../src/ascii/gl/ramp";
-import { EDGE, GATEWAY, NODES, PACKETS, PIPES, PROJECTS, RIDE_S, camera, glsl, packetsAt } from "../../src/ascii/gl/scene";
+import { CANDIDATES, CELL, chooseRamp, due, fontPx, pickDpr } from "../../src/ascii/gl/ramp";
+import { BOLD, Charset, HAS_BG, LIGHT, Layer, ROLE, dim, frame, rgb, tone } from "../../src/ascii/gl/screen";
 
-// The display's choices that need no GPU: the glyph ramp from measured ink, the frame and pixel
-// budgets, and the room's model as the shader and the frame both read it.
+// The display's parts that need no GPU and no layout: the glyph ramp from measured ink, the frame and
+// pixel budgets, the cell memory, and how a diagram's classes become colours and light.
 describe("ASCII display: the glyph ramp", () => {
   const ink: [string, number][] = CANDIDATES.map((c, i) => [c, c === " " ? 0 : i / CANDIDATES.length]);
 
@@ -17,12 +17,12 @@ describe("ASCII display: the glyph ramp", () => {
     expect(ramp[ramp.length - 1][1]).toBe(Math.max(...ink.map(([, v]) => v)));
   });
 
-  it("takes every glyph when fewer were measured than asked for", () => {
+  it("takes every glyph when fewer were measured than asked for, and never a dash (a line glyph)", () => {
     expect(chooseRamp([["#", 0.5], [".", 0.1], [" ", 0]], 8).map(([c]) => c)).toEqual([".", "#"]);
+    expect(CANDIDATES).not.toContain("-");
   });
 
-  it("has four line glyphs in the shader's angle order and a cell the page's text is set in", () => {
-    expect(DIRECTIONS).toEqual(["-", "/", "|", "\\"]);
+  it("has the cell the page's text is set in", () => {
     expect(CELL).toEqual({ w: 8, h: 16 });
     // LabMono's advance is 0.602 em: one cell wide at about 13.3px.
     expect(fontPx(0.602)).toBeCloseTo(13.29, 1);
@@ -46,50 +46,87 @@ describe("ASCII display: the budget", () => {
   });
 });
 
-describe("ASCII display: the room", () => {
-  it("has the edge at the back, the gateway between, and the projects in a row in front, in the page's order", () => {
-    expect(PROJECTS.map((p) => p.id)).toEqual(["site", "cluster", "lab", "work"]);
-    expect(EDGE.pos[2]).toBeLessThan(GATEWAY.pos[2]);
-    for (const p of PROJECTS) expect(p.pos[2]).toBeGreaterThan(GATEWAY.pos[2]);
-    expect(PROJECTS.map((p) => p.pos[0])).toEqual([...PROJECTS.map((p) => p.pos[0])].sort((a, b) => a - b));
-    expect(PIPES).toHaveLength(1 + PROJECTS.length);
+describe("ASCII display: the cell memory", () => {
+  it("gives each character one atlas index, after the ramp, and knows when the atlas is stale", () => {
+    const cs = new Charset(15);
+    expect(cs.index("a")).toBe(15);
+    expect(cs.index("b")).toBe(16);
+    expect(cs.index("a")).toBe(15);
+    expect(cs.chars).toEqual(["a", "b"]);
+    expect(cs.dirty).toBe(true);
+    cs.dirty = false;
+    cs.index("a");
+    expect(cs.dirty).toBe(false);
+    cs.index("ł");
+    expect(cs.dirty).toBe(true);
   });
 
-  it("rides every packet from the edge through the gateway to a project, and pauses it at the edge between trips", () => {
-    const seen = new Set<string>();
-    for (let t = 0; t < RIDE_S * 6; t += 0.05) {
-      const ps = packetsAt(t);
-      expect(ps).toHaveLength(PACKETS);
-      for (const p of ps) {
-        if (!p) continue;
-        expect(p.t).toBeGreaterThanOrEqual(0);
-        expect(p.t).toBeLessThanOrEqual(1);
-        // Inside the room: never beyond the edge or in front of the projects.
-        expect(p.pos[2]).toBeGreaterThanOrEqual(EDGE.pos[2]);
-        expect(p.pos[2]).toBeLessThanOrEqual(PROJECTS[0].pos[2]);
-        if (p.t > 0.98) seen.add(PROJECTS.find((q) => q.colour === p.colour)?.id ?? "?");
-      }
-    }
-    expect([...seen].sort()).toEqual(["cluster", "lab", "site", "work"]);
-    // Between trips a slot is null, so there is always a moment with fewer than all riding.
-    expect(Array.from({ length: 64 }, (_, i) => packetsAt(i * 0.05)).some((ps) => ps.includes(null))).toBe(true);
+  it("holds a glyph, a light or a background in a cell, and nothing outside its bounds", () => {
+    const l = new Layer(4, 2);
+    l.glyph(0, 1, 300, [1, 2, 3], true);
+    expect(l.glyphAt(0, 1)).toBe(300);
+    expect(l.a[(0 * 4 + 1) * 4 + 2] & BOLD).toBe(BOLD);
+    expect([...l.fg.slice(4, 8)]).toEqual([1, 2, 3, 255]);
+    l.light(1, 2, 0.5, [9, 9, 9]);
+    expect(l.lightAt(1, 2)).toBeCloseTo(0.5, 1);
+    expect(l.glyphAt(1, 2)).toBe(0);
+    l.fill(0, 0, 1, 3, [7, 7, 7]);
+    expect(l.a[2] & HAS_BG).toBe(HAS_BG);
+    // A glyph written over a background keeps the background; a light too.
+    l.glyph(0, 0, 20, [0, 0, 0]);
+    expect(l.a[2] & HAS_BG).toBe(HAS_BG);
+    expect(l.a[(1 * 4 + 2) * 4 + 2] & (HAS_BG | LIGHT)).toBe(HAS_BG | LIGHT);
+    expect(l.has(0, 1)).toBe(true);
+    l.erase(0, 0, 0, 3);
+    expect(l.has(0, 1)).toBe(false);
+    expect(() => l.glyph(5, 5, 1, [0, 0, 0])).not.toThrow();
+    expect(l.glyphAt(5, 5)).toBe(0);
+    l.resize(2, 2);
+    expect(l.has(0, 0)).toBe(false);
   });
 
-  it("turns the camera with the page's scroll and stands back on a narrow screen", () => {
-    const a = camera(0, 0, [0, 0]), b = camera(0, 800, [0, 0]);
-    expect(a.eye).not.toEqual(b.eye);
-    expect(Math.hypot(a.eye[0], a.eye[2] - a.at[2])).toBeCloseTo(Math.hypot(b.eye[0], b.eye[2] - b.at[2]), 5);
-    const phone = camera(0, 0, [0, 0], 390 / 844);
-    expect(Math.hypot(phone.eye[0], phone.eye[2] - phone.at[2])).toBeGreaterThan(Math.hypot(a.eye[0], a.eye[2] - a.at[2]) * 1.4);
+  it("box-draws a frame, dashed or solid, with corners only where two sides meet", () => {
+    const cs = new Charset(1);
+    const l = new Layer(5, 3);
+    frame(l, cs, 0, 0, 2, 4, { top: true, right: true, bottom: true, left: true, dashed: false }, [1, 1, 1]);
+    const at = (r: number, c: number): string => cs.chars[l.glyphAt(r, c) - 1] ?? " ";
+    expect([0, 1, 2].map((r) => [0, 1, 2, 3, 4].map((c) => at(r, c)).join(""))).toEqual(["┌───┐", "│   │", "└───┘"]);
+    const m = new Layer(5, 3);
+    frame(m, cs, 0, 0, 2, 4, { top: false, right: false, bottom: true, left: false, dashed: true }, [1, 1, 1]);
+    expect([0, 1, 2, 3, 4].map((c) => cs.chars[m.glyphAt(2, c) - 1]).join("")).toBe("┄┄┄┄┄");
+    expect(m.has(0, 0)).toBe(false);
   });
 
-  it("writes the model as GLSL constants the shader's arrays are sized by", () => {
-    const g = glsl();
-    expect(g).toContain(`const int NN = ${NODES.length};`);
-    expect(g).toContain(`const int NP = ${PIPES.length};`);
-    expect(g).toContain(`const int NPK = ${PACKETS};`);
-    expect(g.match(/vec3\(/g)?.length).toBe(NODES.length * 3 + PIPES.length * 2);
-    // Every number a float literal: an integer alone would not compile into a vec3.
-    expect(g).not.toMatch(/vec3\((-?\d+)[,)]/);
+  it("reads the computed colours, drops what is as good as transparent, and dims over the display's black", () => {
+    expect(rgb("rgb(201, 212, 197)")).toEqual([201, 212, 197]);
+    expect(rgb("rgba(11, 15, 13, 0.92)")).toEqual([11, 15, 13]);
+    expect(rgb("rgba(0, 0, 0, 0)")).toBeNull();
+    expect(rgb("transparent")).toBeNull();
+    expect(dim([255, 255, 255], 0.5, [1, 1, 1])).toEqual([128, 128, 128]);
+  });
+});
+
+describe("ASCII display: a diagram's classes as light and colour", () => {
+  it("lights a packet's head fully and its trail less, so the shader writes the glyphs by brightness", () => {
+    expect(tone("pk r-entry", "a").lum).toBe(1);
+    const trail = ["▓", "▒", "░"].map((ch) => tone("hot r-entry", ch).lum);
+    expect(trail[0]).toBeGreaterThan(trail[1]);
+    expect(trail[1]).toBeGreaterThan(trail[2]);
+    expect(trail[2]).toBeGreaterThan(0);
+    expect(tone("hot r-entry", "─").lum).toBe(0);
+  });
+
+  it("draws a frame dim at rest and in its full colour when lit, reached or focused; a lit box's inside as faint light", () => {
+    const rest = tone("b-site", "│"), lit = tone("on b-site", "│");
+    expect(lit.fg).toEqual(ROLE.site);
+    expect(rest.fg.every((v, i) => v <= ROLE.site[i])).toBe(true);
+    expect(rest.fg).not.toEqual(ROLE.site);
+    expect(tone("focus b-lab", "│").fg).toEqual(ROLE.lab);
+    expect(tone("fill on b-lab", " ").lum).toBeGreaterThan(0);
+    expect(tone("fill focus b-lab", " ").lum).toBeGreaterThan(tone("fill on b-lab", " ").lum);
+    expect(tone("b-work-t", "W")).toMatchObject({ fg: ROLE.work, bold: true, lum: 0 });
+    expect(tone("inv b-attack", "x")).toMatchObject({ fg: [7, 9, 10], bg: ROLE.attack });
+    expect(tone("z", "┄").fg).toEqual([58, 70, 62]);
+    expect(tone("lbl", "/").bold).toBe(false);
   });
 });

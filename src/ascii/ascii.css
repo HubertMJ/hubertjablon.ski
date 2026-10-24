@@ -44,28 +44,39 @@ html.ascii *, html.ascii *::before, html.ascii *::after { border-radius: 0 !impo
 .ascii-bg { position: fixed; inset: 0; z-index: -1; margin: 0; font: 14px/1.2 "LabMono", monospace; color: var(--accent);
   opacity: 0.08; white-space: pre; overflow: hidden; pointer-events: none; user-select: none; }
 
-/* The GPU display (src/ascii/gl) where WebGL2 is there, in the field's place: fixed behind the page,
- * the large viewport's height so a phone's address bar does not resize it (and its grid) on every
- * scroll. Fixed, so a last partial column never widens the page. */
-.ascii-screen { position: fixed; top: 0; left: 0; z-index: -1; width: 100vw; height: 100lvh; display: block; pointer-events: none; background: var(--bg); }
-/* With the display on, the page's text is set on the display's cell: LabMono at the size whose advance
- * is one cell wide (set by the display, measured), lines one cell tall, headings two. A word and the
- * glyph beside it are then the same kind of thing: one grid, one font. */
-html.ascii-gl body { font-size: var(--ascii-font, 13.3px); line-height: 16px; }
-html.ascii-gl :is(p, li, dd, dt, figcaption, .small, .eyebrow, .card__tags, .card__status, .btn, .site-nav a, .brand) { line-height: 16px; }
-html.ascii-gl :is(.small, .card__tags, .card__status, .eyebrow, figcaption) { font-size: var(--ascii-font, 13.3px); }
-html.ascii-gl :is(h2, h3) { line-height: 32px; font-size: calc(var(--ascii-font, 13.3px) * 1.5); margin-block: 0 16px; }
-html.ascii-gl .hero__lead { font-size: var(--ascii-font, 13.3px); line-height: 16px; max-width: 64ch; }
-html.ascii-gl :is(.card, .section__head) p { margin-block: 0 16px; }
-/* The first screen is the display: the hero is the viewport tall (less the header), its words at the
- * top on a dark ground of their own, the room showing beneath; the page follows. Under html.ascii, not
- * the display's class, so the page is laid out once, before the display's chunk arrives. */
-html.ascii .landing-hero { min-height: calc(100lvh - 4rem); background-image: none; border-bottom-style: dashed; }
-html.ascii-gl .landing-hero .wrap > * { background: rgba(7 9 10 / 0.74); width: max-content; max-width: 100%; padding-inline: 8px; }
-html.ascii-gl .landing-hero .eyebrow { margin-top: 0; }
-/* Below it the sections read over the display through a dark pane: the room stays, faint. */
-html.ascii-gl .section { background: rgba(7 9 10 / 0.66); }
-html.ascii-gl .site-footer { background: rgba(7 9 10 / 0.86); }
+/* The GPU display (src/ascii/gl) where WebGL2 is there: the whole viewport as a character-cell
+ * display, a fixed canvas over the page. The page is laid out underneath as usual, unseen (the canvas
+ * is opaque and takes no pointer, so links, focus and selection are the DOM's), read into cells and
+ * drawn by the GPU, one glyph per cell. The large viewport's height, so a phone's address bar coming
+ * and going does not resize it. */
+.ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100lvh; display: block; pointer-events: none; background: var(--bg); }
+html.ascii-gl body::after { display: none; }
+html.ascii-gl .ascii-toast { z-index: 0; }
+/* Everything on the display's cell: LabMono at the size whose advance is one cell wide (set by the
+ * display, measured), every line one cell tall, no letter-spacing, every box's padding whole cells. */
+html.ascii-gl body, html.ascii-gl :is(h1, h2, h3, h4, p, li, dd, dt, figcaption, a, button, .small, .eyebrow, .hero__lead, .brand, .brand__name, .brand__mark, .card__tags, .card__status, .btn, .site-nav a, .skills li, .about__sub) {
+  font-size: var(--ascii-font, 13.3px); line-height: 16px; letter-spacing: 0; }
+html.ascii-gl :is(.ascii-banner, .ascii-dg, .ascii-tip) { line-height: 16px; }
+html.ascii-gl :is(h1, h2, h3, .hero__lead) { font-weight: 700; margin-block: 0 16px; }
+html.ascii-gl :is(h1, h2, h3)::before { font-weight: 400; }
+html.ascii-gl .hero__lead { color: var(--text); max-width: 72ch; }
+html.ascii-gl .hero__lead strong { color: var(--accent); }
+html.ascii-gl .eyebrow { margin-block: 0 16px; }
+html.ascii-gl :is(p, .card__lead, .card__tags, .section__lead, .prose p) { margin-block: 0 16px; }
+html.ascii-gl .section__head { margin-bottom: 32px; }
+html.ascii-gl .section, html.ascii-gl .hero { padding-block: 48px; }
+html.ascii-gl .hero { background-image: none; }
+html.ascii-gl .site-header__inner { min-height: 48px; padding-block: 16px; }
+html.ascii-gl .card { padding: 16px; }
+html.ascii-gl .cards { gap: 16px; }
+html.ascii-gl .card__actions { margin-top: 16px; }
+html.ascii-gl .btn { display: inline-block; padding: 16px 8px; margin-block: 0; }
+html.ascii-gl .card__status { margin-block: 0 16px; }
+html.ascii-gl .card__dot { width: 8px; height: 16px; margin-right: 8px; vertical-align: top; }
+html.ascii-gl .skills { gap: 16px; }
+html.ascii-gl .skills li { padding: 16px 8px; }
+html.ascii-gl .site-footer__inner { padding-block: 32px; }
+html.ascii-gl .about__sub { margin-block: 32px 16px; }
 html.ascii body::after { content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
   background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0 0 0 / 0.2) 2px 3px); }
 

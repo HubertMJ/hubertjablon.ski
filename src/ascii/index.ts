@@ -13,6 +13,7 @@
 //
 // The same directory is copied into every repository that serves a page of the site.
 
+import type { Display } from "./gl";
 import { boxFx, packet, pick, type Over } from "./grid";
 import { fromSvg, wrap, type Drawing } from "./svg";
 
@@ -40,16 +41,35 @@ const FONT: Record<string, string[]> = {
   9: [" ███ ", "█   █", " ████", "    █", " ███ "], ".": [" ", " ", " ", " ", "█"], "-": ["   ", "   ", "███", "   ", "   "],
   "/": ["    █", "   █ ", "  █  ", " █   ", "█    "], " ": ["  ", "  ", "  ", "  ", "  "],
 };
-/** Five rows of block letters; accents are dropped (Jabłoński is JABLONSKI), unknown characters are gaps. */
-export const bigText = (s: string): string[] => {
+/** The same letters three cells wide, for the display on a phone, where every cell is one character
+ * and the wide letters do not fit a word across. */
+const SLIM: Record<string, string[]> = {
+  A: [" █ ", "█ █", "███", "█ █", "█ █"], B: ["██ ", "█ █", "██ ", "█ █", "██ "], C: ["███", "█  ", "█  ", "█  ", "███"], D: ["██ ", "█ █", "█ █", "█ █", "██ "],
+  E: ["███", "█  ", "██ ", "█  ", "███"], F: ["███", "█  ", "██ ", "█  ", "█  "], G: ["███", "█  ", "█ █", "█ █", "███"], H: ["█ █", "█ █", "███", "█ █", "█ █"],
+  I: ["███", " █ ", " █ ", " █ ", "███"], J: ["  █", "  █", "  █", "█ █", "███"], K: ["█ █", "█ █", "██ ", "█ █", "█ █"], L: ["█  ", "█  ", "█  ", "█  ", "███"],
+  M: ["█ █", "███", "███", "█ █", "█ █"], N: ["██ ", "█ █", "█ █", "█ █", "█ █"], O: ["███", "█ █", "█ █", "█ █", "███"], P: ["███", "█ █", "███", "█  ", "█  "],
+  Q: ["███", "█ █", "█ █", "███", "  █"], R: ["███", "█ █", "██ ", "█ █", "█ █"], S: ["███", "█  ", "███", "  █", "███"], T: ["███", " █ ", " █ ", " █ ", " █ "],
+  U: ["█ █", "█ █", "█ █", "█ █", "███"], V: ["█ █", "█ █", "█ █", "█ █", " █ "], W: ["█ █", "█ █", "███", "███", "█ █"], X: ["█ █", "█ █", " █ ", "█ █", "█ █"],
+  Y: ["█ █", "█ █", " █ ", " █ ", " █ "], Z: ["███", "  █", " █ ", "█  ", "███"],
+  0: ["███", "█ █", "█ █", "█ █", "███"], 1: [" █ ", "██ ", " █ ", " █ ", "███"], 2: ["███", "  █", "███", "█  ", "███"], 3: ["███", "  █", "███", "  █", "███"],
+  4: ["█ █", "█ █", "███", "  █", "  █"], 5: ["███", "█  ", "███", "  █", "███"], 6: ["███", "█  ", "███", "█ █", "███"], 7: ["███", "  █", "  █", "  █", "  █"],
+  8: ["███", "█ █", "███", "█ █", "███"], 9: ["███", "█ █", "███", "  █", "███"], ".": [" ", " ", " ", " ", "█"], "-": ["   ", "   ", "███", "   ", "   "],
+  "/": ["  █", "  █", " █ ", "█  ", "█  "], " ": [" ", " ", " ", " ", " "],
+};
+/** Five rows of block letters, five cells wide (three with `slim`); accents are dropped (Jabłoński is
+ * JABLONSKI), unknown characters are gaps. */
+export const bigText = (s: string, slim = false): string[] => {
   const plain = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/gi, "L").toUpperCase();
-  return [0, 1, 2, 3, 4].map((r) => [...plain].map((ch) => (FONT[ch] ?? FONT[" "])[r]).join(" "));
+  const font = slim ? SLIM : FONT;
+  return [0, 1, 2, 3, 4].map((r) => [...plain].map((ch) => (font[ch] ?? font[" "])[r]).join(" "));
 };
 
 /** The largest font size, at most `max` px, at which the pre's drawn text fits its container. Measured
  * on the drawing itself, not assumed: some platforms round each glyph's advance to whole pixels. */
 const fitted = new WeakMap<HTMLElement, string>();
 function fit(pre: HTMLElement, cols: number, max: number): void {
+  // On the display every drawn character is one cell: the cell's font, whatever was asked.
+  if (display) max = display.fontPx;
   const avail = contentWidth(pre.parentElement);
   const key = `${Math.round(avail)}:${cols}:${max}:${document.fonts?.check("12px LabMono") ?? true}`;
   if (fitted.get(pre) === key) return;
@@ -76,6 +96,8 @@ function contentWidth(el: Element | null): number {
 
 // ---------- the parts the mode adds, and how they are taken away ----------
 interface View { svg: SVGSVGElement; pre: HTMLPreElement; d: Drawing; dirty: boolean; onScreen: boolean; mo: MutationObserver; io: IntersectionObserver;
+  /** On the display, the drawing whose plain grid the pre holds (for its size): rendered once per drawing. */
+  shown?: Drawing;
   packets: { e: Drawing["edges"][number]; pos: number; step: number }[]; fx: Map<string, number>; wasLit: Map<Element, boolean>; wasState: Map<string, string>; t: number;
   /** The box under the pointer, and the popup beside it (or beside the focused node). */
   hover: string | null; tip: HTMLPreElement; tipFor: string | null; tipT: number }
@@ -88,23 +110,31 @@ let banner = "";
 const cleanups: (() => void)[] = [];
 
 let mountGen = 0;
+/** The GPU display while it is on: the diagrams draw into it instead of their <pre>s, and every
+ * drawn text is sized to its cell. */
+let display: Display | null = null;
+/** Draws the banner again (on the display, in its cell font). */
+let relayout: (() => void) | null = null;
 
 /** The display behind the page: the GPU one (./gl, fetched now, not before) where WebGL2 is there,
  * else the slow CSS field. Whichever it is, it is gone again with the mode. */
 async function mountDisplay(still: boolean): Promise<void> {
   const gen = ++mountGen;
-  let display: { destroy(): void } | null = null;
+  let d: Display | null = null;
   try {
-    display = (await import("./gl")).mountGl({ still });
+    d = (await import("./gl")).mountGl({ still });
   } catch {
-    display = null; // the chunk did not arrive, or the GPU refused: the field below stands in
+    d = null; // the chunk did not arrive, or the GPU refused: the field below stands in
   }
   // The mode may have been turned off, or off and on, while the chunk was on its way.
-  if (gen !== mountGen || !root.classList.contains("ascii")) { display?.destroy(); return; }
-  if (display) {
+  if (gen !== mountGen || !root.classList.contains("ascii")) { d?.destroy(); return; }
+  if (d) {
     root.classList.add("ascii-gl");
-    const d = display;
-    cleanups.push(() => { d.destroy(); root.classList.remove("ascii-gl"); });
+    display = d;
+    for (const v of views) v.dirty = true;
+    relayout?.();
+    const dd = d;
+    cleanups.push(() => { dd.destroy(); display = null; root.classList.remove("ascii-gl"); });
   } else mountField(still);
 }
 
@@ -146,12 +176,15 @@ function mount(): void {
     const words = banner.split(" ");
     const draw = (): void => {
       const narrow = innerWidth <= 760 && words.length > 1;
-      const rows = narrow ? words.flatMap((w, i) => [...(i ? [""] : []), ...bigText(w)]) : bigText(banner);
+      const rowsOf = (slim: boolean): string[] => (narrow ? words.flatMap((w, i) => [...(i ? [""] : []), ...bigText(w, slim)]) : bigText(banner, slim));
+      let rows = rowsOf(false);
+      // On the display a cell is a character: letters that do not fit across are set slim, not shrunk.
+      if (display && Math.max(...rows.map((l) => [...l].length)) > Math.floor(contentWidth(pre.parentElement) / 8)) rows = rowsOf(true);
       const frag = document.createDocumentFragment();
       rows.forEach((line, i) => {
         let buf = "";
         for (const ch of line) {
-          if (ch === "█" && !still && Math.random() < 0.005) {
+          if (ch === "█" && !still && !display && Math.random() < 0.005) {
             if (buf) frag.append(buf);
             buf = "";
             const s = document.createElement("span");
@@ -175,10 +208,13 @@ function mount(): void {
       cleanups.push(() => h1.classList.remove("ascii-said"));
     }
     added.push(pre);
-    if (!still) timers.push(window.setInterval(() => { if (!document.hidden) draw(); }, 320));
+    // The glitch is the field's; on the display the banner stands (its rows would be read again each time).
+    if (!still) timers.push(window.setInterval(() => { if (!document.hidden && !display) draw(); }, 320));
     const onResize = (): void => draw();
     addEventListener("resize", onResize);
     cleanups.push(() => removeEventListener("resize", onResize));
+    relayout = draw;
+    cleanups.push(() => { relayout = null; });
   }
 
   // The diagrams, now and as pages mount new ones (the lab's incident drawing arrives with its data).
@@ -186,6 +222,9 @@ function mount(): void {
   watch = new MutationObserver(() => scan());
   watch.observe(document.body, { childList: true, subtree: true });
   timers.push(window.setInterval(() => { if (!document.hidden) for (const v of views) frame(v, still); }, still ? 500 : TICK_MS));
+  const onResize = (): void => { for (const v of views) v.dirty = true; };
+  addEventListener("resize", onResize);
+  cleanups.push(() => removeEventListener("resize", onResize));
 }
 
 function unmount(): void {
@@ -220,7 +259,7 @@ function scan(): void {
     tip.hidden = true;
     // In a modal dialog (the vLLM mock-up's About drawer) the popup must sit in it: the dialog is above the page.
     (svg.closest("dialog") ?? document.body).append(tip);
-    const v: View = { svg, pre, d: fromSvg(svg, narrow ? 48 : 176), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
+    const v: View = { svg, pre, d: fromSvg(svg, columns(svg, narrow)), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
       io: new IntersectionObserver((es) => { for (const e of es) v.onScreen = e.isIntersecting; }), packets: [], fx: new Map(), wasLit: new Map(), wasState: new Map(), t: 0,
       hover: null, tip, tipFor: null, tipT: 0 };
     // Words and gauges change as a story plays: redraw the grid then (states are read every frame).
@@ -246,6 +285,15 @@ function scan(): void {
   }
 }
 
+/** A drawing's width in characters: 176 (48 for the phone variant); on the display, no more than
+ * its container holds at one cell a character, so it never shrinks below the cell. */
+function columns(svg: SVGSVGElement, narrow: boolean): number {
+  const max = narrow ? 48 : 176;
+  if (!display) return max;
+  const el = svg.closest("figure") ?? svg.parentElement;
+  return Math.max(24, Math.min(max, Math.floor(contentWidth(el) / 8)));
+}
+
 const FX = 6;
 const TONE: Record<string, string> = { run: "r-attack", detect: "r-detect", record: "r-record", deliver: "r-entry", incident: "r-incident", respond: "r-respond" };
 const STATE_K: Record<string, string> = { run: "b-attack", detect: "b-detect", record: "b-record", deliver: "b-entry", incident: "b-incident", respond: "b-respond" };
@@ -254,13 +302,14 @@ function frame(v: View, still: boolean): void {
   // The drawing follows its SVG: shown when the SVG's own layout would show it (wide or phone).
   // (Rects, not its own display: a page may hide the variant by hiding its container.)
   const shown = v.svg.getClientRects().length > 0;
-  v.pre.hidden = !shown;
-  if (!shown) { v.tip.hidden = true; return; }
+  // Set only on a change: setting the same value again still counts as a mutation to the display.
+  if (v.pre.hidden === shown) v.pre.hidden = !shown;
+  if (!shown) { if (!v.tip.hidden) v.tip.hidden = true; return; }
   // Off screen: no drawing, but keep its size right (the font arriving, a resize), so nothing jumps
   // when it scrolls in.
-  if (!v.onScreen && v.t > 0) { fit(v.pre, v.d.g.w, 14); v.tip.hidden = true; return; }
+  if (!v.onScreen && v.t > 0) { fit(v.pre, v.d.g.w, 14); if (!v.tip.hidden) v.tip.hidden = true; return; }
   if (v.dirty) {
-    v.d = fromSvg(v.svg, /narrow/.test(v.pre.className) ? 48 : 176);
+    v.d = fromSvg(v.svg, columns(v.svg, /narrow/.test(v.pre.className)));
     v.dirty = false;
     // Packets on their way stay on it: the redrawn grid has the same edges (only words and gauges
     // change as a story plays), so each rides on from where it was along its edge's new cells.
@@ -309,7 +358,20 @@ function frame(v: View, still: boolean): void {
     if (p.pos >= last) { v.packets.splice(i, 1); if (p.e.to && !v.fx.has(p.e.to)) v.fx.set(p.e.to, FX); }
     else p.pos = Math.min(p.pos + p.step, last);
   }
-  g.render(v.pre, over);
+  if (display) {
+    // The inside of a lit or focused box is light, so the lit node is the denser one.
+    for (const b of g.boxes.values()) {
+      const el = nodes.get(b.id);
+      const st = el?.getAttribute("data-state") ?? "idle";
+      const focused = !!(el && focus && (el === focus || el.contains(focus)));
+      if (st === "idle" && !focused) continue;
+      const k = st !== "idle" ? STATE_K[st] ?? b.k : b.k;
+      for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, [null, `fill ${focused ? "focus" : "on"} ${k}`]);
+    }
+    // The pre holds the plain grid for its size only; the frame is drawn on the display.
+    if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
+    display.grid(v.pre, g, over);
+  } else g.render(v.pre, over);
   // Sized to the column it sits in: as large as 14px allows, never wider than its container.
   fit(v.pre, g.w, 14);
   popup(v, focus, still);
@@ -327,7 +389,7 @@ function popup(v: View, focus: Element | null, still: boolean): void {
   const el = id ? nodes.get(id) : undefined;
   const text = el?.getAttribute("data-tip");
   const b = id ? g.boxes.get(id) : undefined;
-  if (!id || !text || !b) { v.tip.hidden = true; v.tipFor = null; return; }
+  if (!id || !text || !b) { if (!v.tip.hidden) v.tip.hidden = true; v.tipFor = null; return; }
   if (v.tipFor !== id) { v.tipFor = id; v.tipT = 0; }
   v.tipT++;
   const title = [...(el?.querySelector("text")?.textContent?.trim() ?? id)].slice(0, TIP_W - 6).join("");

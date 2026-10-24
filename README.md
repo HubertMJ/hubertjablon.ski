@@ -93,8 +93,9 @@ npm run test:e2e               # playwright (desktop + phone)
 - The page never scrolls or jumps by itself; a click redraws only its own panel.
 - `src/ascii/`, `src/node-panel/` and `src/console-hello/` are shared: the same files are copied into
   every repository that serves a page of the site (detection-lab, work-mockups). ASCII mode's display
-  (`src/ascii/gl`, WebGL2) is a chunk of its own, fetched only when the mode turns on; without WebGL2
-  the mode keeps its CSS field.
+  (`src/ascii/gl`, WebGL2: the whole viewport as a character-cell display, the page read into cells
+  and drawn by the GPU) is a chunk of its own, fetched only when the mode turns on; without WebGL2
+  the mode keeps its CSS look.
   `test/unit/node-panel.test.ts` and `test/unit/console-hello.test.ts` pin the copies' fingerprints and
   compare a sibling checkout's copy byte for byte.
 - The console greets whoever opens it (`src/console-hello`), once per page load, never under automation.

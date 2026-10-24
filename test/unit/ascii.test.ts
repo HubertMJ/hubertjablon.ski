@@ -44,10 +44,15 @@ describe("ASCII mode: the character grid", () => {
     expect(wrap("short", 20)).toEqual(["short"]);
   });
 
-  it("block letters: five rows, every row the same width", () => {
+  it("block letters: five rows, every row the same width; slim ones three cells a letter", () => {
     const b = bigText("Lab 2");
     expect(b).toHaveLength(5);
     expect(new Set(b.map((l) => [...l].length)).size).toBe(1);
+    const slim = bigText("Jabłoński", true);
+    expect(slim).toHaveLength(5);
+    expect(new Set(slim.map((l) => [...l].length)).size).toBe(1);
+    expect([...slim[0]].length).toBe(9 * 4 - 1);
+    expect([...b[0]].length).toBeGreaterThan([...bigText("Lab 2", true)[0]].length);
     expect(bigText("Jabłoński")).toEqual(bigText("JABLONSKI"));
   });
 });

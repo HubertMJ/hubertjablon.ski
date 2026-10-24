@@ -44,7 +44,7 @@ html.ascii strong { color: var(--accent); font-weight: 700; }
 .wrap { width: calc(min(96, var(--cols)) * 1ch); max-width: 100%; margin-inline: auto; }
 
 /* ---------- the header: one row, two on a phone ---------- */
-.site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
+html.ascii .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border: 0; }
 .site-header__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; padding-block: var(--row); }
 .site-header::after { content: ""; display: block; height: var(--row); background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat var(--bg); }
 /* The header stands in front: a section reached by a link stops under it, not behind it. */

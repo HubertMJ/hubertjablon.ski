@@ -442,16 +442,31 @@ function popup(v: View, focus: Element | null, still: boolean): void {
   span("ascii-tip__f", `└${"─".repeat(TIP_W - 2)}┘`);
   v.tip.replaceChildren(frag);
   v.tip.hidden = false;
-  // Beside the box: to its right if there is room, else to its left; kept on screen.
+  // Beside the box: to its right if there is room, else to its left; with room for neither (a phone)
+  // below the box, or above it. Kept on screen, and never under a sticky or fixed header.
   const rect = v.pre.getBoundingClientRect();
   const cw = rect.width / g.w, rh = rect.height / g.rows;
   const tw = v.tip.offsetWidth, th = v.tip.offsetHeight;
-  let x = rect.left + (b.c + b.w + 1) * cw;
+  const top = headerBottom() + 8;
+  let x = rect.left + (b.c + b.w + 1) * cw, y = rect.top + b.r * rh;
   if (x + tw > innerWidth - 8) x = rect.left + (b.c - 1) * cw - tw;
+  if (x < 8) {
+    x = rect.left + b.c * cw;
+    y = rect.top + (b.r + b.h) * rh + rh;
+    if (y + th > innerHeight - 8) y = rect.top + b.r * rh - th - rh;
+  }
   x = Math.max(8, Math.min(x, innerWidth - tw - 8));
-  const y = Math.max(8, Math.min(rect.top + b.r * rh, innerHeight - th - 8));
+  y = Math.max(top, Math.min(y, innerHeight - th - 8));
   v.tip.style.setProperty("left", `${Math.round(x)}px`);
   v.tip.style.setProperty("top", `${Math.round(y)}px`);
+}
+
+/** Where a header that stays on screen (sticky or fixed) ends, in viewport px; 0 without one. */
+function headerBottom(): number {
+  const h = document.querySelector("header, .site-header");
+  if (!h) return 0;
+  const pos = getComputedStyle(h).position;
+  return pos === "sticky" || pos === "fixed" ? h.getBoundingClientRect().bottom : 0;
 }
 
 function toast(text: string): void {

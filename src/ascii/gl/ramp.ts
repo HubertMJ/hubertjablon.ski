@@ -2,10 +2,10 @@
 // decisions about how hard the display works. Plain functions: the WebGL side (index.ts) measures and
 // draws, this picks.
 
-/** The characters a cell may show, from which the ramp is picked by measured coverage. All in LabMono's
- * subset, so no cell ever falls back to another font's shape; no dash, so a run of one ramp level never
- * reads as a line (lines are DIRECTIONS, drawn where the light has an edge). */
-export const CANDIDATES = [..." .·:;~=+*oxc%#@$&8BWM"];
+/** The characters a light may show, from which the ramp is picked by measured coverage: dots, discs
+ * and shades only, so a packet or a lit box's inside is a cluster of density, never a letter that
+ * could read as a word. All in LabMono's subset. */
+export const CANDIDATES = [..." ·∙:•○●░▒▓█"];
 
 /** The glyphs for a cell on a line: a horizontal, a rising, a vertical and a falling edge, in the order
  * the cell shader counts angles (0, 45, 90, 135 degrees). */

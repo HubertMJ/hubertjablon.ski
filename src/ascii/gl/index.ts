@@ -73,7 +73,8 @@ function texture(gl: WebGL2RenderingContext, filter: number): WebGLTexture {
  * half and bold in the bottom, drawn in LabMono at the cell's device size. The ramp's ink is
  * measured on the drawing, so the shader evens the steps between its glyphs. */
 function atlas(cs: Charset, cw: number, ch: number, px: number, ramp: string[]): { image: ImageData; rows: number } | null {
-  const chars = [" ", ...ramp, ...cs.chars];
+  // The ramp has RAMP_N slots whatever its length (the characters' indices begin after them).
+  const chars = [" ", ...ramp, ...Array<string>(Math.max(0, RAMP_N - ramp.length)).fill(" "), ...cs.chars];
   const rows = Math.ceil(chars.length / ATLAS_COLS);
   const c = document.createElement("canvas");
   c.width = cw * ATLAS_COLS; c.height = ch * rows * 2;
@@ -348,6 +349,17 @@ export function mountGl(opts: { still: boolean }): Display | null {
     },
   };
 
+  // The document layer's glyphs as text, a region of cells (a light reads as ░, nothing as a space),
+  // for the tests to check that what the page says stays said.
+  Object.defineProperty(canvas, "asciiText", { value: (r0: number, c0: number, rows: number, cols: number): string[] => {
+    const out: string[] = [];
+    for (let r = r0; r < r0 + rows; r++) {
+      let line = "";
+      for (let c = c0; c < c0 + cols; c++) { const g = doc.glyphAt(r, c); line += g >= cs.first ? cs.chars[g - cs.first] : g > 0 ? "░" : doc.lightAt(r, c) > 0 ? "░" : " "; }
+      out.push(line);
+    }
+    return out;
+  } });
   document.body.prepend(canvas);
   canvas.dataset.state = opts.still ? "still" : "live";
   remeasure();

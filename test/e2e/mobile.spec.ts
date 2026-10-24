@@ -129,3 +129,48 @@ for (const mock of ["a", "b"] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+// While packets ride and boxes light, what a box says stays said: in a the drawing's text is not
+// touched (the frame is a layer of its own), in b the display's glyph buffer keeps every letter where
+// it was; and in both the popup never sits under the sticky header.
+for (const mock of ["a", "b"] as const) {
+  test(`mock-up ${mock}: box text is never replaced while packets run, and the popup keeps clear of the header @mobile`, async ({ page }) => {
+    await page.goto(`/mock/${mock}/`);
+    const dg = page.locator("pre.ascii-dg:not([hidden])");
+    await expect(dg).toContainText("Visitor");
+    await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForTimeout(600);
+    // Letters and digits in the drawing, by position, read five times half a second apart.
+    const letters = async (): Promise<string> => {
+      if (mock === "a") return dg.evaluate((pre) => (pre.textContent ?? "").replace(/[^\p{L}\p{N}\n]/gu, " "));
+      return page.evaluate(() => {
+        const pre = document.querySelector<HTMLElement>("pre.ascii-dg:not([hidden])")!;
+        const c = document.querySelector("canvas.ascii-screen") as HTMLCanvasElement & { asciiText(r0: number, c0: number, rows: number, cols: number): string[] };
+        const rect = pre.getBoundingClientRect();
+        const lines = (pre.textContent ?? "").split("\n");
+        const r0 = Math.floor((rect.top + scrollY + 8) / 16), c0 = Math.floor((rect.left + 4) / 8);
+        return c.asciiText(r0, c0, lines.length - 1, [...lines[0]].length).join("\n").replace(/[^\p{L}\p{N}\n]/gu, " ");
+      });
+    };
+    const first = await letters();
+    expect(first).toMatch(/Visitor/);
+    expect(first).toMatch(/cloudflared/);
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(500);
+      expect(await letters(), `sample ${i}`).toBe(first);
+    }
+    // The layer over the drawing (a) carries shade and the dot only, never a letter.
+    if (mock === "a") expect(await page.locator(".ascii-dg-fx:not([hidden])").evaluate((el) => (el.textContent ?? "").replace(/[\s░▒▓●·╔╗╚╝═║┌┐└┘─│┼├┤┬┴]/g, ""))).toBe("");
+    // The popup, for every node that can take focus: on screen and clear of the header.
+    const header = await page.locator(".site-header").boundingBox();
+    const nodes = await page.locator("svg.entry-map:visible [data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")!));
+    for (const id of nodes) {
+      await page.locator(`svg.entry-map:visible [data-node="${id}"]`).focus();
+      await expect(page.locator(".ascii-tip:not([hidden])")).toBeVisible();
+      const tip = (await page.locator(".ascii-tip:not([hidden])").boundingBox())!;
+      expect(tip.y, `${id}: popup under the header`).toBeGreaterThanOrEqual(header!.y + header!.height);
+      expect(tip.x).toBeGreaterThanOrEqual(0);
+      expect(tip.x + tip.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+    }
+  });
+}

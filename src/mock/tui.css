@@ -38,7 +38,9 @@ html.ascii strong { color: var(--accent); font-weight: 700; }
 /* ---------- the header: one row, two on a phone ---------- */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
 .site-header__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; padding-block: 1lh; }
-.site-header::after { content: ""; display: block; height: 1lh; background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat; }
+.site-header::after { content: ""; display: block; height: 1lh; background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat var(--bg); }
+/* The header stands in front: a section reached by a link stops under it, not behind it. */
+[id] { scroll-margin-top: 4lh; }
 .brand { font-weight: 700; color: var(--text); } .brand:hover, .brand:focus-visible { background: none; color: var(--accent); }
 .brand__mark { color: var(--accent); } .brand__dot { color: var(--accent); }
 .site-nav ul { display: flex; gap: 0 1ch; flex-wrap: wrap; }

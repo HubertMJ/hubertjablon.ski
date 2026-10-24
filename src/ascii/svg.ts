@@ -78,12 +78,17 @@ export function fromSvg(svg: SVGSVGElement, maxCols: number): Drawing {
   const cols = Math.ceil(vb[2] * sx) + 2;
   if (cols > maxCols) sx *= maxCols / cols;
   const wrapped = new Map<NodeIn, string[]>();
+  const titleRows = new Map<NodeIn, number>();
   let sy = 0;
   for (const n of nodes) {
     if (!n.boxed) { wrapped.set(n, n.lines); continue; }
     const iw = Math.max(4, Math.round((n.x + n.w) * sx) - Math.round(n.x * sx) - 1);
-    const ws = n.lines.flatMap((l, i) => (i === 0 ? [[...l].slice(0, iw).join("")] : wrap(l, iw)));
+    // The title wraps like the words below it (on a narrow screen a box has fewer columns than its
+    // name has letters): the box grows by a row rather than cutting the name.
+    const title = wrap(n.lines[0] ?? "", iw);
+    const ws = [...title, ...n.lines.slice(1).flatMap((l) => wrap(l, iw))];
     wrapped.set(n, ws);
+    titleRows.set(n, Math.max(1, title.length));
     sy = Math.max(sy, (ws.length + 2.2) / n.h);
   }
   if (!sy) sy = 0.06;
@@ -130,7 +135,7 @@ export function fromSvg(svg: SVGSVGElement, maxCols: number): Drawing {
       continue;
     }
     const r0 = Y(n.y), c0 = X(n.x), c1 = X(n.x + n.w), r1 = Math.max(r0 + ws.length + 1, Y(n.y + n.h));
-    g.box(n.id, r0, c0, c1 - c0 + 1, r1 - r0 + 1, n.k, ws, Math.floor((r1 - r0 - 1 - ws.length) / 2));
+    g.box(n.id, r0, c0, c1 - c0 + 1, r1 - r0 + 1, n.k, ws, Math.floor((r1 - r0 - 1 - ws.length) / 2), titleRows.get(n) ?? 1);
     boxes.push({ n, r0, c0, r1, c1 });
   }
   const boxAt = (r: number, c: number) => boxes.find((b) => r >= b.r0 && r <= b.r1 && c >= b.c0 && c <= b.c1);

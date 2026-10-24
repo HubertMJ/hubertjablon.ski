@@ -7,6 +7,7 @@
 
 :root {
   --cell: 13.2879px;
+  --row: 16px; /* the line: every height and gap is a whole number of these (not the lh unit, which a phone browser of 2022 does not have, and then drops the whole declaration) */
   /* The columns the viewport holds less two of gutter each side: set by mock.ts before first paint from
    * the viewport's width and the cell; this is the narrowest phone's, should the script not run. */
   --cols: 40;
@@ -23,10 +24,11 @@
 /* ---------- the grid ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html.ascii:root, html.ascii:root[data-theme] { font-size: var(--cell); line-height: 16px; background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
-html.ascii body { margin: 0; font: 400 var(--cell)/16px "LabMono", ui-monospace, monospace; color: var(--text); background: var(--bg); overflow-wrap: anywhere; }
+html.ascii body { margin: 0; font: 400 var(--cell)/16px "LabMono", ui-monospace, monospace; color: var(--text); background: var(--bg); overflow-wrap: anywhere;
+  font-variant-ligatures: none; font-kerning: none; font-feature-settings: "liga" 0, "kern" 0; }
 html.ascii body::after { display: none; }
 /* Everything the same size, on the line (the h1 below is the one exception, sized in whole cells). */
-html.ascii :is(h2, h3, p, li, a, figcaption, .small, .btn, .eyebrow) { font-size: var(--cell); line-height: 1lh; letter-spacing: 0; }
+html.ascii :is(h2, h3, p, li, a, figcaption, .small, .btn, .eyebrow) { font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
 /* The landing page's decorations (ascii.css) are in the markup here, as text. */
 html.ascii .eyebrow::before, html.ascii .eyebrow::after, html.ascii .site-nav a::before, html.ascii .site-nav a::after { content: none; }
 html.ascii :is(h1, h2, h3, p, ul, figure, figcaption) { margin: 0; }
@@ -34,7 +36,7 @@ html.ascii ul { padding: 0; list-style: none; }
 html.ascii a { color: var(--accent); text-decoration: none; }
 html.ascii a:hover, html.ascii a:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
 html.ascii strong { color: var(--accent); font-weight: 700; }
-.skip-link { position: absolute; left: 2ch; top: -3lh; } .skip-link:focus { top: 1lh; }
+.skip-link { position: absolute; left: 2ch; top: -calc(3 * var(--row)); } .skip-link:focus { top: var(--row); }
 
 /* The measure: 96 columns, or on a narrow screen the whole columns the viewport holds less two of
  * gutter each side (--cols, set by mock.ts from the real width and the measured cell, so a frame drawn
@@ -43,18 +45,18 @@ html.ascii strong { color: var(--accent); font-weight: 700; }
 
 /* ---------- the header: one row, two on a phone ---------- */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
-.site-header__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; padding-block: 1lh; }
-.site-header::after { content: ""; display: block; height: 1lh; background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat var(--bg); }
+.site-header__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; padding-block: var(--row); }
+.site-header::after { content: ""; display: block; height: var(--row); background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat var(--bg); }
 /* The header stands in front: a section reached by a link stops under it, not behind it. */
-[id] { scroll-margin-top: 4lh; }
+[id] { scroll-margin-top: calc(4 * var(--row)); }
 .brand { font-weight: 700; color: var(--text); } .brand:hover, .brand:focus-visible { background: none; color: var(--accent); }
 .brand__mark { color: var(--accent); } .brand__dot { color: var(--accent); }
 .site-nav ul { display: flex; gap: 0 1ch; flex-wrap: wrap; }
 .site-nav a { color: var(--text-muted); } .site-nav a:hover, .site-nav a:focus-visible { color: var(--accent-ink); }
 
 /* ---------- the hero ---------- */
-.hero { padding-block: 2lh 3lh; }
-.eyebrow { color: var(--detect); text-transform: uppercase; margin-bottom: 1lh; }
+.hero { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); }
+.eyebrow { color: var(--detect); text-transform: uppercase; margin-bottom: var(--row); }
 .eyebrow .deco { color: var(--text-faint); text-transform: none; }
 /* The name: large mono text, three cells tall (two on a phone), still on the grid: its advance is
  * three cells wide and its line three tall. Mock-up b spells it in block letters instead (ascii.css,
@@ -63,48 +65,49 @@ html.ascii h1 { font-size: calc(var(--cell) * 3); line-height: 48px; font-weight
 html.ascii h1::before { content: none; }
 @media (max-width: 760px) { html.ascii h1 { font-size: calc(var(--cell) * 2); line-height: 32px; } }
 .hero__lead { max-width: 72ch; }
-.hero__meta { margin-top: 1lh; color: var(--text-faint); }
+.hero__meta { margin-top: var(--row); color: var(--text-faint); }
 
 /* ---------- sections, boxes ---------- */
-.section { padding-block: 2lh 3lh; }
-.section__head { margin-bottom: 1lh; }
-html.ascii h2 { font-weight: 700; margin-bottom: 1lh; } html.ascii h2::before { content: "## "; color: var(--text-faint); }
+.section { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); }
+.section__head { margin-bottom: var(--row); }
+html.ascii h2 { font-weight: 700; margin-bottom: var(--row); } html.ascii h2::before { content: "## "; color: var(--text-faint); }
 html.ascii h3 { font-weight: 700; } html.ascii h3::before { content: "### "; color: var(--text-faint); }
 .section__lead { max-width: 80ch; color: var(--text-muted); }
 .small { color: var(--text-muted); }
 /* A box: a frame of box-drawing characters (mock.ts draws it to the box's measured size), the content
  * one row and two columns in from it. */
-.box { position: relative; padding: 1lh 2ch; border: 0; }
-.box__frame { position: absolute; inset: 0; margin: 0; font: inherit; line-height: 1lh; white-space: pre; color: var(--frame); pointer-events: none; user-select: none; overflow: hidden; }
+.box { position: relative; padding: var(--row) 2ch; border: 0; }
+.box__frame { position: absolute; inset: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; color: var(--frame); pointer-events: none; user-select: none; overflow: hidden; }
 .box__frame .t { color: var(--text-muted); font-weight: 700; }
 
 /* The way in: the figure breaks out of the measure so the wide drawing has its 176 columns on a desktop. */
-.entry-figure { width: calc(min(180, var(--cols)) * 1ch); max-width: 100%; margin: 1lh auto 0; }
+.entry-figure { width: calc(min(180, var(--cols)) * 1ch); max-width: 100%; margin: var(--row) auto 0; }
 @media (max-width: 760px) { .entry-figure { padding-inline: 1ch; } }
-.entry-figure figcaption { margin-top: 1lh; max-width: 92ch; }
+.entry-figure figcaption { margin-top: var(--row); max-width: 92ch; }
 .entry-map--wide { display: none; }
 /* The wide drawing needs its 144 columns; narrower than that (a phone, in landscape too) the tall one shows. */
 @media (min-width: 1200px) { .entry-map--wide { display: block; } .entry-map--narrow { display: none; } }
-/* The drawing and its popup, without the landing page's glow. */
-.ascii-dg { margin-inline: auto; }
+/* The drawing and its popup, without the landing page's glow, on the page's own row. */
+.ascii-dg-wrap { margin-inline: auto; }
+.ascii-dg, .ascii-dg-fx, .ascii-tip, .ascii-banner { line-height: 16px; }
 .ascii-dg .pk, .ascii-dg .on, .ascii-dg .focus, .ascii-banner { text-shadow: none; }
 .ascii-dg .fill { opacity: 0.5; }
 
 /* ---------- the card ---------- */
-.cards { display: grid; gap: 1lh; grid-template-columns: repeat(auto-fit, minmax(min(100%, 44ch), 1fr)); }
-.card > * + * { margin-top: 1lh; }
+.cards { display: grid; gap: var(--row); grid-template-columns: repeat(auto-fit, minmax(min(100%, 44ch), 1fr)); }
+.card > * + * { margin-top: var(--row); }
 .card__tags { color: var(--text-faint); }
-.card__actions { display: flex; flex-wrap: wrap; gap: 1lh 2ch; }
+.card__actions { display: flex; flex-wrap: wrap; gap: var(--row) 2ch; }
 .btn { display: inline-block; font-weight: 700; }
 .btn--primary { color: var(--accent-ink); background: var(--accent); } .btn--primary:hover, .btn--primary:focus-visible { background: var(--text); }
 .btn--ghost { color: var(--accent); } .btn--ghost:hover { background: var(--accent); color: var(--accent-ink); }
 html.ascii .btn::before, html.ascii .btn::after { content: none; }
 
 /* ---------- the footer ---------- */
-.site-footer { padding-block: 2lh 3lh; }
-.site-footer::before { content: ""; display: block; height: 1lh; margin-bottom: 1lh; background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat; }
-.site-footer__inner > * + * { margin-top: 1lh; }
+.site-footer { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); }
+.site-footer::before { content: ""; display: block; height: var(--row); margin-bottom: var(--row); background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat; }
+.site-footer__inner > * + * { margin-top: var(--row); }
 
 /* ---------- mock-up b: the display's own needs ---------- */
-html.ascii-gl :is(.ascii-banner) { margin-bottom: 1lh; }
+html.ascii-gl :is(.ascii-banner) { margin-bottom: var(--row); }
 html.ascii-gl .site-footer::before, html.ascii-gl .site-header::after { background: none; }

@@ -22,6 +22,54 @@ async function layout(page: Page) {
   }));
 }
 
+/** Straightness: every run of drawn text (the diagram, its layer, the frames, the banner, the popup)
+ * renders at exactly the cell's advance per character (a glyph from another font would widen its
+ * run and bend the lines below it), each frame is as wide as its box, and no text in a box leaves
+ * the box. */
+async function straight(page: Page) {
+  return page.evaluate(() => {
+    const cw = 8;
+    const problems: string[] = [];
+    const runs = (root: Element): void => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = n.nodeValue ?? "";
+        if (!text.trim() || text.includes("\n")) continue;
+        range.selectNodeContents(n);
+        const r = range.getBoundingClientRect();
+        const chars = [...text].length;
+        if (Math.abs(r.width / chars - cw) > 0.05) problems.push(`${root.className}: "${text.slice(0, 20)}" ${chars} chars ${r.width.toFixed(2)} px`);
+      }
+    };
+    for (const el of document.querySelectorAll("pre.ascii-dg:not([hidden]), .ascii-dg-fx:not([hidden]), .ascii-banner, .ascii-tip:not([hidden])")) runs(el);
+    const dg = document.querySelector<HTMLElement>("pre.ascii-dg:not([hidden])");
+    if (dg) {
+      const cols = [...(dg.textContent ?? "").split("\n")[0]].length;
+      if (Math.abs(dg.getBoundingClientRect().width - cols * cw) > 0.5) problems.push(`diagram ${cols} cols but ${dg.getBoundingClientRect().width} px wide`);
+      const figure = dg.closest(".box")!.getBoundingClientRect();
+      const d = dg.getBoundingClientRect();
+      if (d.left < figure.left + cw - 0.5 || d.right > figure.right - cw + 0.5) problems.push(`diagram ${d.left}..${d.right} outside its figure ${figure.left}..${figure.right}`);
+    }
+    for (const box of document.querySelectorAll<HTMLElement>(".box")) {
+      const b = box.getBoundingClientRect();
+      const frame = box.querySelector<HTMLElement>(".box__frame");
+      if (!frame || Math.abs(frame.getBoundingClientRect().width - b.width) > 0.5 || Math.abs(frame.scrollWidth - Math.round(b.width)) > 1) problems.push(`frame of ${box.className} ${frame?.scrollWidth} px for a box ${b.width} px wide`);
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest(".box__frame") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      const range = document.createRange();
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!(n.nodeValue ?? "").trim()) continue;
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) {
+          if (r.width < 1) continue;
+          if (r.left < b.left + cw - 0.5 || r.right > b.right - cw + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) problems.push(`"${(n.nodeValue ?? "").trim().slice(0, 24)}" ${Math.round(r.left)}..${Math.round(r.right)} leaves its box ${Math.round(b.left)}..${Math.round(b.right)}`);
+        }
+      }
+    }
+    return problems;
+  });
+}
+
 for (const mock of ["a", "b"] as const) {
   test(`mock-up ${mock}: nothing overflows and every frame is its box, at every phone width and in landscape @mobile @mobile-layout`, async ({ page }) => {
     for (const [w, h] of WIDTHS) {
@@ -39,6 +87,13 @@ for (const mock of ["a", "b"] as const) {
         expect(f.widths, `${w}x${h} frame line widths`).toEqual([f.cols]);
         expect(f.rows, `${w}x${h} frame rows`).toBe(f.boxRows);
       }
+      // Straight: every drawn run at the cell's advance, frames the width of their boxes, text inside
+      // them; the drawing with a box's words shown, then with a node focused (its popup drawn too).
+      expect(await straight(page), `${w}x${h}`).toEqual([]);
+      await page.locator('svg.entry-map:visible [data-node="gateway"]').focus();
+      await page.waitForTimeout(500);
+      await expect(page.locator(".ascii-tip:not([hidden])")).toContainText("Gateway");
+      expect(await straight(page), `${w}x${h} with the popup`).toEqual([]);
     }
   });
 

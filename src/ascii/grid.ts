@@ -62,16 +62,16 @@ export class Grid {
     for (const ch of s) { if (x >= 0 && x < this.w) { this.c[r][x] = ch; this.k[r][x] = k; } x++; }
   }
 
-  /** A box: its first line is the title (k-t), the rest its words (k-s), centred and cut to fit,
-   * starting `top` rows below the frame. */
-  box(id: string, r: number, c: number, w: number, h: number, k: string, lines: (string | null)[], top = 0): GBox {
+  /** A box: its first line (`titleRows` lines) is the title (k-t), the rest its words (k-s), centred
+   * and cut to fit, starting `top` rows below the frame. */
+  box(id: string, r: number, c: number, w: number, h: number, k: string, lines: (string | null)[], top = 0, titleRows = 1): GBox {
     this.put(r, c, `┌${"─".repeat(w - 2)}┐`, k);
     for (let i = 1; i < h - 1; i++) { this.put(r + i, c, "│", k); this.put(r + i, c + w - 1, "│", k); }
     this.put(r + h - 1, c, `└${"─".repeat(w - 2)}┘`, k);
     lines.forEach((s, i) => {
       if (s == null || top + i > h - 3) return;
       const t = [...s].slice(0, w - 2).join("");
-      this.put(r + 1 + top + i, c + 1 + Math.floor((w - 2 - [...t].length) / 2), t, i === 0 ? `${k}-t` : `${k}-s`);
+      this.put(r + 1 + top + i, c + 1 + Math.floor((w - 2 - [...t].length) / 2), t, i < titleRows ? `${k}-t` : `${k}-s`);
     });
     const cells: Cell[] = [];
     for (let x = c; x < c + w; x++) cells.push([r, x], [r + h - 1, x]);

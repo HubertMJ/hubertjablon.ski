@@ -3,8 +3,9 @@
  * on any machine (LabMono, a subset of DejaVu Sans Mono, fonts/LICENSE.txt); the palette is the same
  * tokens the site already uses, redefined, so every component follows without its own rule. */
 
-@font-face { font-family: "LabMono"; src: url("./fonts/labmono-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "LabMono"; src: url("./fonts/labmono-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+/* block, not swap: a fallback font with another advance would lay the grid out crooked until the swap. */
+@font-face { font-family: "LabMono"; src: url("./fonts/labmono-regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "LabMono"; src: url("./fonts/labmono-bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
 
 /* html:root.ascii outranks both the light-preference block and data-theme: the mode is dark only. */
 html.ascii:root, html.ascii:root[data-theme] {
@@ -49,7 +50,7 @@ html.ascii *, html.ascii *::before, html.ascii *::after { border-radius: 0 !impo
  * is opaque and takes no pointer, so links, focus and selection are the DOM's), read into cells and
  * drawn by the GPU, one glyph per cell. The large viewport's height, so a phone's address bar coming
  * and going does not resize it. */
-.ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100lvh; display: block; pointer-events: none; background: var(--bg); }
+.ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100vh; height: 100lvh; display: block; pointer-events: none; background: var(--bg); }
 html.ascii-gl body::after { display: none; }
 html.ascii-gl .ascii-toast { z-index: 0; }
 /* The page's text is set on the display's cell (LabMono at --ascii-font, the size whose advance is one
@@ -90,7 +91,7 @@ html.ascii svg.ascii-src { position: absolute !important; width: 1px !important;
 html:not(.ascii) .ascii-dg-wrap { display: none; }
 .ascii-dg-wrap { position: relative; width: max-content; max-width: 100%; }
 .ascii-dg, .ascii-dg-fx { display: block; margin: 0; width: max-content; max-width: 100%; font: var(--fs, 10px)/1.17 "LabMono", monospace;
-  white-space: pre; overflow: hidden; color: var(--text-faint); background: rgba(7 9 10 / 0.88); cursor: default; user-select: none; -webkit-user-select: none; }
+  font-variant-ligatures: none; font-kerning: none; white-space: pre; overflow: hidden; color: var(--text-faint); background: rgba(7 9 10 / 0.88); cursor: default; user-select: none; -webkit-user-select: none; }
 /* The frame's layer over the drawing: the same cells, transparent but for the frame's own. */
 .ascii-dg-fx { position: absolute; inset: 0; width: auto; background: transparent; pointer-events: none; }
 .ascii-dg[hidden], .ascii-dg-fx[hidden] { display: none; }

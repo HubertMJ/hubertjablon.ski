@@ -49,11 +49,16 @@ describe("ASCII mode: the character grid", () => {
     expect(b).toHaveLength(5);
     expect(new Set(b.map((l) => [...l].length)).size).toBe(1);
     const slim = bigText("Jabłoński", true);
-    expect(slim).toHaveLength(5);
     expect(new Set(slim.map((l) => [...l].length)).size).toBe(1);
+    // Jabłoński keeps its ł and ń: six rows, the accent above the N, the Ł its own letter.
+    expect(slim).toHaveLength(6);
     expect([...slim[0]].length).toBe(9 * 4 - 1);
+    expect(slim[0].trim()).toBe("██");
+    expect(bigText("Hubert")).toHaveLength(5);
+    expect(bigText("Łódź")[0]).toContain("██");
     expect([...b[0]].length).toBeGreaterThan([...bigText("Lab 2", true)[0]].length);
-    expect(bigText("Jabłoński")).toEqual(bigText("JABLONSKI"));
+    expect(bigText("Jablonski")).toEqual(bigText("JABLONSKI"));
+    expect(bigText("Jabłoński").slice(1)).not.toEqual(bigText("JABLONSKI"));
   });
 });
 

@@ -19,6 +19,10 @@ const out = resolve(root, i > 0 ? process.argv[i + 1] : "dist");
 /** The site's pages. A project with its own repository (the self-defending cluster) is not here. */
 const PAGES = [
   { src: "src/landing.html", out: "index.html" },
+  // The two mock-ups of the ASCII look (src/mock): one template, the letter tells them apart. Local
+  // and the LAN preview only until the owner chooses; the image's nginx serves them too, if built in.
+  { src: "src/mock/page.html", out: "mock/a/index.html", vars: { mock: "a" } },
+  { src: "src/mock/page.html", out: "mock/b/index.html", vars: { mock: "b" } },
 ];
 
 /** src/diagram/layout.ts's exports: bundled in memory and imported, so the page and this script share the one model. */
@@ -61,7 +65,8 @@ const common = {
 // never on a normal visit.
 const results = [
   await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css"], format: "iife" }),
-  await esbuild.build({ ...common, entryPoints: ["src/landing.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
+  await esbuild.build({ ...common, entryPoints: ["src/landing.ts", "src/mock/mock.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
+  await esbuild.build({ ...common, entryPoints: ["src/mock/tui.css"], format: "iife" }),
 ];
 
 const names = { "diagram.wide": diagram.svg(diagram.wide()), "diagram.narrow": diagram.svg(diagram.narrow()), "diagram.panel": diagram.panel() };
@@ -71,9 +76,10 @@ for (const [file, meta] of results.flatMap((r) => Object.entries(r.metafile.outp
   names[`${basename(meta.entryPoint).replace(/\.(ts|css)$/, "")}.${ext}`] = basename(file);
 }
 for (const p of PAGES) {
+  const vars = { ...names, ...(p.vars ?? {}) };
   const html = (await readFile(join(root, p.src), "utf8")).replace(/\{\{([\w.-]+)\}\}/g, (_, key) => {
-    if (!names[key]) throw new Error(`${p.src} references {{${key}}} but no such entry was built`);
-    return names[key];
+    if (!vars[key]) throw new Error(`${p.src} references {{${key}}} but no such entry was built`);
+    return vars[key];
   });
   await mkdir(dirname(join(out, p.out)), { recursive: true });
   await writeFile(join(out, p.out), html);

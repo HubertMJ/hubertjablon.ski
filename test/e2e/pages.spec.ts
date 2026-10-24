@@ -584,3 +584,29 @@ test.describe("ASCII mode's display", () => {
     expect(errors).toEqual([]);
   });
 });
+
+// The two mock-ups of the ASCII look as the default view (src/mock): the same page on one character
+// grid, a in HTML and CSS, b under the WebGL display. Both load clean at both widths, keep the name
+// with its Polish letters in the DOM, and draw the diagram in characters.
+test.describe("ASCII mock-ups", () => {
+  for (const mock of ["a", "b"] as const) {
+    test(`mock-up ${mock} loads clean, on the grid, with the name and the diagram`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`/mock/${mock}/`);
+      await expect(page.locator("html")).toHaveClass(/ascii/);
+      await expect(page.locator("h1")).toHaveText("Hubert Jabłoński");
+      await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Cloudflare edge");
+      // One cell: LabMono's advance is 8 px at the page's font size, its lines 16 px.
+      expect(await page.evaluate(() => { const s = document.createElement("span"); s.textContent = "0".repeat(100); document.body.append(s); const w = s.getBoundingClientRect().width / 100; s.remove(); return [Math.round(w * 100) / 100, getComputedStyle(document.body).lineHeight]; })).toEqual([8, "16px"]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.locator(".box__frame").first()).toContainText("┌─");
+      if (mock === "b") await expect(page.locator("canvas.ascii-screen")).toHaveAttribute("data-state", "live");
+      else await expect(page.locator("canvas.ascii-screen")).toHaveCount(0);
+      // The decorations are text once, not twice.
+      expect(await page.locator(".eyebrow").first().evaluate((el) => `${getComputedStyle(el, "::before").content}|${el.textContent}`)).toMatch(/^none\|┌─\[ .* \]──$/);
+      expect(errors).toEqual([]);
+    });
+  }
+});

@@ -40,7 +40,11 @@ const FONT: Record<string, string[]> = {
   6: [" ███ ", "█    ", "████ ", "█   █", " ███ "], 7: ["█████", "    █", "   █ ", "  █  ", "  █  "], 8: [" ███ ", "█   █", " ███ ", "█   █", " ███ "],
   9: [" ███ ", "█   █", " ████", "    █", " ███ "], ".": [" ", " ", " ", " ", "█"], "-": ["   ", "   ", "███", "   ", "   "],
   "/": ["    █", "   █ ", "  █  ", " █   ", "█    "], " ": ["  ", "  ", "  ", "  ", "  "],
+  Ł: ["█    ", "█  █ ", "███  ", "█    ", "█████"],
 };
+/** The accents, drawn in a row of their own above the letter: the acute (Ń Ó Ś Ć Ź) and the dot (Ż). */
+const ACCENT: Record<string, [string, string]> = { Ń: ["N", "  ██ "], Ó: ["O", "  ██ "], Ś: ["S", "  ██ "], Ć: ["C", "  ██ "], Ź: ["Z", "  ██ "], Ż: ["Z", "  █  "] };
+const ACCENT_SLIM: Record<string, string> = { Ń: " ██", Ó: " ██", Ś: " ██", Ć: " ██", Ź: " ██", Ż: " █ " };
 /** The same letters three cells wide, for the display on a phone, where every cell is one character
  * and the wide letters do not fit a word across. */
 const SLIM: Record<string, string[]> = {
@@ -50,26 +54,31 @@ const SLIM: Record<string, string[]> = {
   M: ["█ █", "███", "███", "█ █", "█ █"], N: ["██ ", "█ █", "█ █", "█ █", "█ █"], O: ["███", "█ █", "█ █", "█ █", "███"], P: ["███", "█ █", "███", "█  ", "█  "],
   Q: ["███", "█ █", "█ █", "███", "  █"], R: ["███", "█ █", "██ ", "█ █", "█ █"], S: ["███", "█  ", "███", "  █", "███"], T: ["███", " █ ", " █ ", " █ ", " █ "],
   U: ["█ █", "█ █", "█ █", "█ █", "███"], V: ["█ █", "█ █", "█ █", "█ █", " █ "], W: ["█ █", "█ █", "███", "███", "█ █"], X: ["█ █", "█ █", " █ ", "█ █", "█ █"],
-  Y: ["█ █", "█ █", " █ ", " █ ", " █ "], Z: ["███", "  █", " █ ", "█  ", "███"],
+  Y: ["█ █", "█ █", " █ ", " █ ", " █ "], Z: ["███", "  █", " █ ", "█  ", "███"], Ł: ["█  ", "█ █", "██ ", "█  ", "███"],
   0: ["███", "█ █", "█ █", "█ █", "███"], 1: [" █ ", "██ ", " █ ", " █ ", "███"], 2: ["███", "  █", "███", "█  ", "███"], 3: ["███", "  █", "███", "  █", "███"],
   4: ["█ █", "█ █", "███", "  █", "  █"], 5: ["███", "█  ", "███", "  █", "███"], 6: ["███", "█  ", "███", "█ █", "███"], 7: ["███", "  █", "  █", "  █", "  █"],
   8: ["███", "█ █", "███", "█ █", "███"], 9: ["███", "█ █", "███", "  █", "███"], ".": [" ", " ", " ", " ", "█"], "-": ["   ", "   ", "███", "   ", "   "],
   "/": ["  █", "  █", " █ ", "█  ", "█  "], " ": [" ", " ", " ", " ", " "],
 };
-/** Five rows of block letters, five cells wide (three with `slim`); accents are dropped (Jabłoński is
- * JABLONSKI), unknown characters are gaps. */
+/** Block letters, five cells wide (three with `slim`), five rows, with a sixth row above for the
+ * accents when the text has an accented letter (Jabłoński keeps its ł and ń; other accents are
+ * dropped); unknown characters are gaps. */
 export const bigText = (s: string, slim = false): string[] => {
-  const plain = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/gi, "L").toUpperCase();
   const font = slim ? SLIM : FONT;
-  return [0, 1, 2, 3, 4].map((r) => [...plain].map((ch) => (font[ch] ?? font[" "])[r]).join(" "));
+  const chars = [...s.toUpperCase()].map((ch) => (font[ch] || ACCENT[ch] ? ch : ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
+  const accents = chars.some((ch) => ACCENT[ch]);
+  const glyph = (ch: string): string[] => font[ACCENT[ch]?.[0] ?? ch] ?? font[" "];
+  const rows = [0, 1, 2, 3, 4].map((r) => chars.map((ch) => glyph(ch)[r]).join(" "));
+  if (!accents) return rows;
+  return [chars.map((ch) => (ACCENT[ch] ? (slim ? ACCENT_SLIM[ch] : ACCENT[ch][1]) : " ".repeat([...glyph(ch)[0]].length))).join(" "), ...rows];
 };
 
 /** The largest font size, at most `max` px, at which the pre's drawn text fits its container. Measured
  * on the drawing itself, not assumed: some platforms round each glyph's advance to whole pixels. */
 const fitted = new WeakMap<HTMLElement, string>();
 function fit(pre: HTMLElement, cols: number, max: number): void {
-  // On the display every drawn character is one cell: the cell's font, whatever was asked.
-  if (display) max = display.fontPx;
+  // On the display, or a page on a grid, every drawn character is one cell: the cell's font, whatever was asked.
+  if (display) max = display.fontPx; else if (cellFont) max = cellFont;
   const avail = contentWidth(pre.parentElement);
   const key = `${Math.round(avail)}:${cols}:${max}:${document.fonts?.check("12px LabMono") ?? true}`;
   if (fitted.get(pre) === key) return;
@@ -115,6 +124,9 @@ let mountGen = 0;
 let display: Display | null = null;
 /** Draws the banner again (on the display, in its cell font). */
 let relayout: (() => void) | null = null;
+/** How the mode is wanted: with the GPU display (default), and, for a page laid out on a character
+ * grid (the mock-ups), the font size of its cell, so every drawn character is one cell there too. */
+let wantDisplay = true, cellFont: number | null = null;
 
 /** The display behind the page: the GPU one (./gl, fetched now, not before) where WebGL2 is there,
  * else the slow CSS field. Whichever it is, it is gone again with the mode. */
@@ -122,7 +134,7 @@ async function mountDisplay(still: boolean): Promise<void> {
   const gen = ++mountGen;
   let d: Display | null = null;
   try {
-    d = (await import("./gl")).mountGl({ still });
+    d = wantDisplay ? (await import("./gl")).mountGl({ still }) : null;
   } catch {
     d = null; // the chunk did not arrive, or the GPU refused: the field below stands in
   }
@@ -179,7 +191,7 @@ function mount(): void {
       const rowsOf = (slim: boolean): string[] => (narrow ? words.flatMap((w, i) => [...(i ? [""] : []), ...bigText(w, slim)]) : bigText(banner, slim));
       let rows = rowsOf(false);
       // On the display a cell is a character: letters that do not fit across are set slim, not shrunk.
-      if (display && Math.max(...rows.map((l) => [...l].length)) > Math.floor(contentWidth(pre.parentElement) / 8)) rows = rowsOf(true);
+      if ((display || cellFont) && Math.max(...rows.map((l) => [...l].length)) > Math.floor(contentWidth(pre.parentElement) / 8)) rows = rowsOf(true);
       const frag = document.createDocumentFragment();
       rows.forEach((line, i) => {
         let buf = "";
@@ -271,9 +283,19 @@ function scan(): void {
       const r = Math.floor(((e.clientY - rect.top) / rect.height) * v.d.g.rows);
       return v.d.g.boxAt(r, c);
     };
+    let touch = false;
+    pre.addEventListener("pointerdown", (e) => { touch = e.pointerType === "touch"; });
     pre.addEventListener("click", (e) => {
       const b = boxUnder(e);
-      if (b) v.d.nodes.get(b.id)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      const el = b ? v.d.nodes.get(b.id) : undefined;
+      if (!el) return;
+      // On a touch screen the first tap on a box asks what it is (its node takes focus, the popup
+      // shows); a second tap on the same box is the click.
+      if (touch && document.activeElement !== el && !el.contains(document.activeElement) && typeof (el as HTMLElement).focus === "function") {
+        (el as HTMLElement).focus({ preventScroll: true });
+        if (document.activeElement === el) return;
+      }
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     // The popup follows a pointer that can hover; on a touch screen a tap opens the caption instead.
     if (matchMedia("(hover: hover)").matches) {
@@ -289,7 +311,7 @@ function scan(): void {
  * its container holds at one cell a character, so it never shrinks below the cell. */
 function columns(svg: SVGSVGElement, narrow: boolean): number {
   const max = narrow ? 48 : 176;
-  if (!display) return max;
+  if (!display && !cellFont) return max;
   const el = svg.closest("figure") ?? svg.parentElement;
   return Math.max(24, Math.min(max, Math.floor(contentWidth(el) / 8)));
 }
@@ -358,16 +380,17 @@ function frame(v: View, still: boolean): void {
     if (p.pos >= last) { v.packets.splice(i, 1); if (p.e.to && !v.fx.has(p.e.to)) v.fx.set(p.e.to, FX); }
     else p.pos = Math.min(p.pos + p.step, last);
   }
+  // The inside of a lit or focused box fills in (light on the display, faint dots in the DOM), so the
+  // lit node is the denser one.
+  for (const b of g.boxes.values()) {
+    const el = nodes.get(b.id);
+    const st = el?.getAttribute("data-state") ?? "idle";
+    const focused = !!(el && focus && (el === focus || el.contains(focus)));
+    if (st === "idle" && !focused) continue;
+    const k = st !== "idle" ? STATE_K[st] ?? b.k : b.k;
+    for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, [display ? null : "·", `fill ${focused ? "focus" : "on"} ${k}`]);
+  }
   if (display) {
-    // The inside of a lit or focused box is light, so the lit node is the denser one.
-    for (const b of g.boxes.values()) {
-      const el = nodes.get(b.id);
-      const st = el?.getAttribute("data-state") ?? "idle";
-      const focused = !!(el && focus && (el === focus || el.contains(focus)));
-      if (st === "idle" && !focused) continue;
-      const k = st !== "idle" ? STATE_K[st] ?? b.k : b.k;
-      for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, [null, `fill ${focused ? "focus" : "on"} ${k}`]);
-    }
     // The pre holds the plain grid for its size only; the frame is drawn on the display.
     if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
     display.grid(v.pre, g, over);
@@ -434,9 +457,13 @@ function set(on: boolean, announce = true): void {
   if (announce) toast(on ? "ASCII mode on — type “ascii” again to leave" : "ASCII mode off");
 }
 
-/** Wire the hidden switch, and mount the mode if the page opened in it. `title` is the banner's text. */
-export function setupAscii(title: string): void {
+/** Wire the hidden switch, and mount the mode if the page opened in it. `title` is the banner's text
+ * (none: no banner). `display: false` keeps the mode in CSS and DOM; `cell` says the page is laid out
+ * on a character grid of that font size. */
+export function setupAscii(title: string, opts: { display?: boolean; cell?: number } = {}): void {
   banner = title;
+  wantDisplay = opts.display ?? true;
+  cellFont = opts.cell ?? null;
   let typed = "";
   addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement | null;

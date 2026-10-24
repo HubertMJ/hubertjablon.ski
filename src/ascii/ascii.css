@@ -116,6 +116,7 @@ html:not(.ascii) .ascii-dg { display: none; }
 .ascii-dg .z { color: #3a463e; } .ascii-dg .z-t { color: var(--neutral); font-weight: 700; } .ascii-dg .z-s { color: var(--text-faint); }
 .ascii-dg .lbl { color: var(--text-faint); }
 .ascii-dg .pk { font-weight: 700; text-shadow: 0 0 8px currentColor; }
+.ascii-dg .fill { opacity: 0.5; }
 .ascii-dg .on, .ascii-dg .focus { text-shadow: 0 0 8px currentColor; }
 .ascii-dg .focus { background: rgba(126 224 143 / 0.16); }
 .ascii-dg .inv { font-weight: 700; text-shadow: none; color: #07090a; }

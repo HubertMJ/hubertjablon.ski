@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" class="ascii js" data-mock="{{mock}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up {{mock}} · Hubert Jabłoński</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07090a">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site-assets/{{tui.css}}">
+<script type="module" src="/site-assets/{{mock.js}}"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="/" aria-label="Hubert Jabłoński, home"><span class="brand__mark" aria-hidden="true">&gt;_</span> hubertjablon<span class="brand__dot">.</span>ski</a>
+    <nav class="site-nav" aria-label="Sections">
+      <ul>
+        <li><a href="#entry">[The way in]</a></li>
+        <li><a href="#projects">[Projects]</a></li>
+        <li><a href="https://github.com/HubertMJ" rel="noopener noreferrer">[GitHub]</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1" class="landing">
+
+  <section class="hero" id="top" aria-labelledby="hero-title">
+    <div class="wrap">
+      <p class="eyebrow"><span class="deco" aria-hidden="true">┌─[ </span>Cyber security engineer · Rzeszów, Poland<span class="deco" aria-hidden="true"> ]──</span></p>
+      <h1 id="hero-title">Hubert Jabłoński</h1>
+      <p class="hero__lead">I build systems that <strong>defend themselves</strong> and detection that <strong>still holds when the attacker changes things</strong>. Two of them are below, both running live, next to three I built and run at work.</p>
+      <p class="hero__meta small">mock-up <strong>{{mock}}</strong> · <a href="/mock/a/">a: TUI on a grid</a> · <a href="/mock/b/">b: full WebGL</a></p>
+    </div>
+  </section>
+
+  <section class="section" id="entry" aria-labelledby="entry-title" data-group="landing">
+    <div class="wrap">
+      <header class="section__head">
+        <p class="eyebrow"><span class="deco" aria-hidden="true">┌─[ </span>The way in<span class="deco" aria-hidden="true"> ]──</span></p>
+        <h2 id="entry-title">How a request reaches this site</h2>
+        <p class="section__lead">Every page here comes through one door: Cloudflare, a tunnel the VM dials out to, and a gateway that sends each path to the project that owns it. Each project is its own repository, built and signed by its own CI, and deployed to the same cluster from git.</p>
+      </header>
+    </div>
+    <figure class="entry-figure box" data-title="the way in">
+      {{diagram.wide}}
+      {{diagram.narrow}}
+      <figcaption class="small">Green: this site. Orange: the self-defending cluster. Violet: the detection lab. Rose: the pages from work. Point at a box, or tap it, for what it does; a second tap on a box with an arrow opens its page.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section" id="projects" aria-labelledby="projects-title" data-group="landing">
+    <div class="wrap">
+      <header class="section__head">
+        <p class="eyebrow"><span class="deco" aria-hidden="true">┌─[ </span>Projects<span class="deco" aria-hidden="true"> ]──</span></p>
+        <h2 id="projects-title">What I have built</h2>
+      </header>
+      <ul class="cards" role="list">
+        <li class="card card--live box" data-title="live">
+          <h3 class="card__title"><a href="/cluster/">Self-defending cluster</a></h3>
+          <p class="card__lead">A hardened k3s cluster you can attack from your browser. Falco detects, Falco Talon terminates or quarantines the pod, and an OpenSearch SIEM on its own VM correlates what happened. Everything is deployed from git.</p>
+          <p class="card__tags">k3s · Cilium · Argo CD · Kyverno · Falco · OpenSearch · cosign</p>
+          <p class="card__actions"><a class="btn btn--primary" href="/cluster/">[ Attack it ]</a> <a class="btn btn--ghost" href="/cluster/#how">[ How it works ]</a></p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap site-footer__inner">
+    <p><a href="https://github.com/HubertMJ">GitHub</a> · <a href="/cluster/#verify">Verify the running images</a></p>
+    <p class="small">No cookies, no trackers, no third-party requests. Served from a signed image by an unprivileged nginx with a read-only filesystem.</p>
+  </div>
+</footer>
+</body>
+</html>

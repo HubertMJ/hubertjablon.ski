@@ -110,4 +110,8 @@ html.ascii .btn::before, html.ascii .btn::after { content: none; }
 
 /* ---------- mock-up b: the display's own needs ---------- */
 html.ascii-gl :is(.ascii-banner) { margin-bottom: var(--row); }
-html.ascii-gl .site-footer::before, html.ascii-gl .site-header::after { background: none; }
+/* The display reads an element's background, not a pseudo-element's line: the header's line row is its
+ * own padding there, so the header is opaque to its last row. */
+html.ascii-gl .site-footer::before, html.ascii-gl .site-header::after { display: none; }
+html.ascii-gl .site-header { padding-bottom: var(--row); }
+html.ascii-gl .site-footer { padding-top: calc(3 * var(--row)); }

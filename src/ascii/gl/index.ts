@@ -1,22 +1,34 @@
-// The ASCII display: the whole viewport as a character-cell display, drawn by the GPU. A fixed canvas
-// over the page, divided into cells the size of the mode's characters (ramp.ts, CELL); the page
-// itself is laid out as usual underneath, unseen, and read into cells (read.ts) whenever its layout
-// changes: every character where the browser put it, borders as box-drawn frames, backgrounds as
-// cell backgrounds. The diagrams write their grids into the same cells (grid), lit nodes and packets
-// as light that the shader turns into glyphs by brightness (screen.ts, shaders.ts). Each frame the
-// GPU composes the visible rows from the document layer at the page's scroll and the viewport layer
-// (the header, a popup, a toast, the selection and the focus) over it, one glyph per cell, nothing
-// else. The DOM under the canvas keeps the links, the focus, the selection and the screen reader.
+// The ASCII display: the whole page as a character-cell display, drawn by the GPU. The page is laid
+// out as usual, unseen, and read into cells (read.ts) whenever its layout changes: every character
+// where the browser put it, borders as box-drawn frames, backgrounds as cell backgrounds; the
+// diagrams write their grids into the same cells (grid), lit nodes and packets as light that the
+// shader turns into glyphs by brightness (screen.ts, shaders.ts). The cells are composed, one glyph
+// each and nothing else, into STRIPS: canvases in the page's own flow, each a slice of the page's
+// height, drawn once by one offscreen WebGL2 context and handed over as bitmaps. The browser then
+// scrolls them as it scrolls anything, with no work of ours: a scroll costs no draw, no upload, no
+// read. Only a strip whose cells changed is drawn again (a diagram's tick, the cursor, the page).
+// What stays on screen (the header, a popup, a toast) is the viewport layer, composed into one
+// small overlay canvas, clear elsewhere, drawn again only when it changes. The DOM under it all keeps
+// the links, the focus (shown as an inverted block in the strips), the selection and the screen reader.
 //
 // Loaded by import() from ../index.ts only when the mode turns on. mountGl returns null where WebGL2
-// is not there and the mode keeps its CSS look. With prefers-reduced-motion nothing of its own
-// moves (no cursor); a frame is drawn only when something changed (a scroll, a diagram's tick, the
-// page), at 30 a second at most, never while the tab is hidden, at a capped device pixel ratio.
+// or OffscreenCanvas are not there and the mode keeps its CSS look. With prefers-reduced-motion
+// nothing of its own moves (no cursor); drawing happens only when something changed, at 30 times a
+// second at most, never while the tab is hidden, at a capped device pixel ratio.
 
 import type { Grid, Over } from "../grid";
 import { CANDIDATES, CELL as CELL_PX, chooseRamp, due, fontPx, pickDpr } from "./ramp";
-import { type Reader, cells, invert, read, readView } from "./read";
-import { Charset, Layer, TEXT, rgb, tone } from "./screen";
+import { type Mark, type Reader, cells, mark, read, readView, unmark } from "./read";
+import { Charset, Layer, TEXT, rgb, tone as toneOf } from "./screen";
+
+/** tone(), remembered per class and character: a drawing's tick asks the same few hundred times. */
+const tones = new Map<string, ReturnType<typeof toneOf>>();
+const tone = (cls: string, ch: string): ReturnType<typeof toneOf> => {
+  const key = `${cls}\u0000${ch}`;
+  let t = tones.get(key);
+  if (!t) { t = toneOf(cls, ch); tones.set(key, t); }
+  return t;
+};
 import { COMPOSE, VERT } from "./shaders";
 
 export interface Display {
@@ -28,6 +40,9 @@ export interface Display {
 }
 
 const FPS = 30;
+/** A strip's height in CSS px: a slice of the page the GPU draws in one go (and again, whole, when a
+ * cell in it changes: a strip is handed over as one bitmap, so it is kept small). */
+const STRIP = 256;
 const RAMP_N = 14;
 const ATLAS_COLS = 32;
 const BG: [number, number, number] = [0x07 / 255, 0x09 / 255, 0x0a / 255];
@@ -139,27 +154,45 @@ function measure(cw: number, ch: number): { ramp: string[]; ink: number[]; px: n
 /** Mounts the display over the page; null where it cannot run, and nothing is left behind then. */
 export function mountGl(opts: { still: boolean }): Display | null {
   const root = document.documentElement;
-  const canvas = document.createElement("canvas");
-  canvas.className = "ascii-screen";
-  canvas.setAttribute("aria-hidden", "true");
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+  // The one GL context draws offscreen; what it drew goes to the strips and the overlay as bitmaps.
+  if (typeof OffscreenCanvas === "undefined") return null;
+  const glCanvas = new OffscreenCanvas(1, 1);
+  const gl = glCanvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: "low-power" });
   if (!gl) return null;
-  const prog = program(gl, COMPOSE, ["uDocA", "uDocFg", "uDocBg", "uViewA", "uViewFg", "uViewBg", "uAtlas", "uCell", "uHeight", "uScroll", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg"]);
+  const overlay = document.createElement("canvas");
+  overlay.className = "ascii-screen";
+  overlay.setAttribute("aria-hidden", "true");
+  const overlayCtx = overlay.getContext("bitmaprenderer");
+  if (!overlayCtx) return null;
+  const prog = program(gl, COMPOSE, ["uDocA", "uDocFg", "uDocBg", "uViewA", "uViewFg", "uViewBg", "uAtlas", "uCell", "uHeight", "uScroll", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg", "uOverlay"]);
   if (!prog) return null;
   gl.bindVertexArray(gl.createVertexArray());
-  const tex = { docA: texture(gl, gl.NEAREST), docFg: texture(gl, gl.NEAREST), docBg: texture(gl, gl.NEAREST), viewA: texture(gl, gl.NEAREST), viewFg: texture(gl, gl.NEAREST), viewBg: texture(gl, gl.NEAREST), atlas: texture(gl, gl.LINEAR) };
+  const tex = { docA: texture(gl, gl.NEAREST), docFg: texture(gl, gl.NEAREST), docBg: texture(gl, gl.NEAREST), viewA: texture(gl, gl.NEAREST), viewFg: texture(gl, gl.NEAREST), viewBg: texture(gl, gl.NEAREST), atlas: texture(gl, gl.LINEAR), none: texture(gl, gl.NEAREST) };
+  gl.bindTexture(gl.TEXTURE_2D, tex.none);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
-  let dpr = pickDpr(devicePixelRatio), cols = 0, rows = 0, cssH = 0, ramp: string[] = [], ink: number[] = [], px = fontPx(0), atlasRows = 1;
+  let dpr = pickDpr(devicePixelRatio), cols = 0, rows = 0, cssW = 0, cssH = 0, ramp: string[] = [], ink: number[] = [], px = fontPx(0), atlasRows = 1;
   const cs = new Charset(1 + RAMP_N);
   // The characters a page is likely to use, in the atlas from the start: a new one later means the
   // atlas is drawn and uploaded again, a long task on a slow phone, so that should be rare.
   for (const ch of SEED) cs.index(ch);
   const doc = new Layer(1, 1), view = new Layer(1, 1);
   const rd: Reader = { cs, cw: CELL_PX.w, ch: CELL_PX.h, doc, view, skip: (el) => el.matches(SKIP), fixed: [], cursorAfter: ".hero__lead, main h1", cursor: null };
-  const grids = new Map<HTMLElement, { g: Grid; over?: Over }>();
-  let docDirty = true, viewDirty = true, atlasDirty = true, drawDirty = true, docUp = true, viewUp = true;
-  let raf = 0, last = -1e9, frames = 0, lost = false, lastScroll = -1, cursorOn = true, cursorT = 0, msSum = 0, msN = 0;
-  let resizeT = 0;
+  const grids = new Map<HTMLElement, { g: Grid; over?: Over; /** The document rows the last frame's overlay touched. */ rows?: [number, number] }>();
+  // The strips: canvases down the page, each STRIP px tall, in a layer over the page, each taking
+  // the GL canvas's drawing as a bitmap (no copy: the buffer itself moves over); and for each, the
+  // document rows in it that changed since it was last drawn.
+  const strips: { canvas: HTMLCanvasElement; ctx: ImageBitmapRenderingContext }[] = [];
+  const stripsEl = document.createElement("div");
+  stripsEl.className = "ascii-strips";
+  stripsEl.setAttribute("aria-hidden", "true");
+  const dirtyStrips = new Map<number, [number, number]>();
+  let docDirty = true, viewDirty = true, atlasDirty = true, viewUp = true, allStrips = true;
+  /** The rows of the document layer to upload again: [first, last], or none. */
+  let docUp: [number, number] | null = [0, Infinity];
+  const changed = (r0: number, r1: number): void => { docUp = docUp ? [Math.min(docUp[0], r0), Math.max(docUp[1], r1)] : [r0, r1]; touch(r0, r1); };
+  let raf = 0, last = -1e9, frames = 0, lost = false, cursorOn = true, cursorT = 0, msSum = 0, msN = 0, resizeT = 0;
+  let marks: Mark[] = [];
 
   const remeasure = (): void => {
     const m = measure(CELL_PX.w * dpr, CELL_PX.h * dpr);
@@ -179,55 +212,100 @@ export function mountGl(opts: { still: boolean }): Display | null {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a.image);
     atlasDirty = false;
+    allStrips = true;
   };
   const upload = (t: WebGLTexture, l: Layer, data: Uint8Array): void => {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, l.cols, l.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
   };
+  /** Rows r0..r1 of a layer's texture, in place (a diagram's tick changes a few dozen rows of hundreds). */
+  const uploadRows = (t: WebGLTexture, l: Layer, data: Uint8Array, r0: number, r1: number): void => {
+    r0 = Math.max(0, r0); r1 = Math.min(l.rows - 1, r1);
+    if (r1 < r0) return;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, l.cols, r1 - r0 + 1, gl.RGBA, gl.UNSIGNED_BYTE, data.subarray(r0 * l.cols * 4, (r1 + 1) * l.cols * 4));
+  };
+  /** The rows r0..r1 of the document: the strips they fall in draw those rows again. */
+  const touch = (r0: number, r1: number): void => {
+    r1 = Math.max(r0, r1);
+    for (let i = Math.max(0, Math.floor((r0 * CELL_PX.h) / STRIP)); i <= Math.floor((r1 * CELL_PX.h) / STRIP); i++) {
+      const was = dirtyStrips.get(i);
+      dirtyStrips.set(i, was ? [Math.min(was[0], r0), Math.max(was[1], r1)] : [r0, r1]);
+    }
+  };
 
-  /** The grid from the canvas's own box (100lvh: a phone's address bar coming and going does not resize it). */
+  /** The grid from the overlay's own box (100lvh: a phone's address bar coming and going does not resize it). */
   const size = (): boolean => {
-    const r = canvas.getBoundingClientRect();
+    const r = overlay.getBoundingClientRect();
     const d = pickDpr(devicePixelRatio);
-    const c = Math.ceil(r.width / CELL_PX.w), w = Math.ceil(r.height / CELL_PX.h);
+    // Whole columns: a last part of a column is left to the background rather than drawn wider than the screen.
+    const c = Math.floor(r.width / CELL_PX.w), w = Math.ceil(r.height / CELL_PX.h);
     if (c === cols && w === rows && d === dpr && cssH === r.height) return false;
     const relayout = c !== cols || d !== dpr;
-    cols = c; rows = w; cssH = r.height;
+    cols = c; rows = w; cssW = r.width; cssH = r.height;
     if (d !== dpr) { dpr = d; remeasure(); }
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
+    overlay.width = Math.round(r.width * dpr);
+    overlay.height = Math.round(r.height * dpr);
+    glCanvas.width = Math.round(cols * CELL_PX.w * dpr);
+    glCanvas.height = Math.round(STRIP * dpr);
     viewDirty = true;
     if (relayout) docDirty = true;
     return relayout;
   };
 
+  /** The strips, as many as the page is tall, each where its slice of the page is. */
+  const layStrips = (height: number): void => {
+    const n = Math.max(1, Math.ceil(height / STRIP));
+    stripsEl.style.setProperty("height", `${height}px`);
+    while (strips.length > n) strips.pop()!.canvas.remove();
+    while (strips.length < n) {
+      const c = document.createElement("canvas");
+      c.className = "ascii-strip";
+      c.style.setProperty("top", `${strips.length * STRIP}px`);
+      const ctx = c.getContext("bitmaprenderer");
+      if (!ctx) break;
+      stripsEl.append(c);
+      strips.push({ canvas: c, ctx });
+    }
+    const sw = Math.round(cols * CELL_PX.w * dpr), sh = Math.round(STRIP * dpr);
+    for (const { canvas: c } of strips) { if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; } c.style.setProperty("width", `${cols * CELL_PX.w}px`); c.style.setProperty("height", `${STRIP}px`); }
+  };
+
   /** The page read into the document layer, then the diagrams drawn back over their places. */
   const rebuildDoc = (): void => {
-    const docRows = Math.ceil(Math.max(root.scrollHeight, cssH) / CELL_PX.h) + 1;
+    const height = Math.max(root.scrollHeight, cssH);
+    const docRows = Math.ceil(height / CELL_PX.h) + 1;
     doc.resize(cols, docRows);
     const t0 = performance.now();
     read(rd, document.body);
-    canvas.dataset.read = (performance.now() - t0).toFixed(1);
-    canvas.dataset.reads = String(Number(canvas.dataset.reads ?? 0) + 1);
-    canvas.dataset.readLog = `${canvas.dataset.readLog ?? ""} ${Math.round(t0)}:${canvas.dataset.why ?? "start"}`.slice(-400);
+    overlay.dataset.read = (performance.now() - t0).toFixed(1);
+    overlay.dataset.reads = String(Number(overlay.dataset.reads ?? 0) + 1);
+    overlay.dataset.readLog = `${overlay.dataset.readLog ?? ""} ${Math.round(t0)}:${overlay.dataset.why ?? "start"}`.slice(-400);
     for (const [pre, g] of grids) if (pre.isConnected) drawGrid(pre, g.g, g.over);
     if (rd.cursor && cursorOn && !opts.still) doc.glyph(rd.cursor[0], rd.cursor[1], cs.index("█"), TEXT);
+    marks = [];
+    layStrips(height);
     docDirty = false;
     viewDirty = true;
-    drawDirty = docUp = true;
+    docUp = [0, Infinity];
+    allStrips = true;
   };
-  /** The viewport layer: the fixed and sticky elements, then the selection and the focus inverted. */
+  /** The viewport layer: the fixed and sticky elements; and in the document layer the marks of the
+   * selection and the focus (where they are on the page, so a scroll moves them with it). */
   const rebuildView = (): void => {
     view.resize(cols, rows);
     readView(rd);
+    if (marks.length) { const r0 = Math.floor(marks[0].i / 4 / cols), r1 = Math.floor(marks[marks.length - 1].i / 4 / cols); unmark(rd, marks); changed(r0, r1); }
+    marks = [];
     const sel = getSelection();
-    if (sel && !sel.isCollapsed) for (let i = 0; i < sel.rangeCount; i++) invert(rd, sel.getRangeAt(i).getClientRects(), TEXT);
+    if (sel && !sel.isCollapsed) for (let i = 0; i < sel.rangeCount; i++) marks.push(...mark(rd, sel.getRangeAt(i).getClientRects(), TEXT, scrollY));
     const f = document.activeElement;
-    if (f && f !== document.body && f.matches(":focus-visible")) invert(rd, f.getClientRects(), rgb(getComputedStyle(f).color) ?? TEXT);
+    if (f && f !== document.body && f.matches(":focus-visible")) marks.push(...mark(rd, f.getClientRects(), rgb(getComputedStyle(f).color) ?? TEXT, scrollY));
+    if (marks.length) changed(Math.floor(marks[0].i / 4 / cols), Math.floor(marks[marks.length - 1].i / 4 / cols));
     viewDirty = false;
-    drawDirty = viewUp = true;
+    viewUp = true;
   };
-  const drawGrid = (pre: HTMLElement, g: Grid, over?: Over): void => {
+  const drawGrid = (pre: HTMLElement, g: Grid, over?: Over, whole = true): void => {
     const rect = pre.getBoundingClientRect();
     if (!rect.width) return;
     const [r0, c0] = cells(rd, rect, scrollY);
@@ -242,6 +320,46 @@ export function mountGl(opts: { still: boolean }): Display | null {
       if (t.lum > 0) doc.light(r0 + r, c0 + c, t.lum, t.fg);
       else if (ch !== " ") doc.glyph(r0 + r, c0 + c, cs.index(ch), t.fg, t.bold);
     }
+    // What goes up and is drawn again: the whole drawing when it is new, else only the rows this
+    // frame's overlay touches and the rows the last one did (a packet moves a cell or two a frame).
+    const entry = grids.get(pre);
+    let lo = Infinity, hi = -Infinity;
+    for (const i of over?.keys() ?? []) { const r = r0 + Math.floor(i / g.w); lo = Math.min(lo, r); hi = Math.max(hi, r); }
+    const prev = entry?.rows;
+    if (whole) changed(r0, r0 + g.rows - 1);
+    else {
+      if (prev) changed(prev[0], prev[1]);
+      if (hi >= lo) changed(lo, hi);
+    }
+    if (entry) entry.rows = hi >= lo ? [lo, hi] : undefined;
+  };
+
+  /** One pass of the program over the GL canvas: a strip of the page, or the overlay. */
+  const pass = (scrollPx: number, heightPx: number, isOverlay: boolean): void => {
+    // The GL canvas is the target's size: a strip's, or the overlay's (the viewport's).
+    const w = isOverlay ? overlay.width : Math.round(cols * CELL_PX.w * dpr);
+    if (glCanvas.width !== w || glCanvas.height !== heightPx) { glCanvas.width = w; glCanvas.height = heightPx; }
+    gl.viewport(0, 0, w, heightPx);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(prog.p);
+    const docT = isOverlay ? [tex.none, tex.none, tex.none] : [tex.docA, tex.docFg, tex.docBg];
+    const viewT = isOverlay ? [tex.viewA, tex.viewFg, tex.viewBg] : [tex.none, tex.none, tex.none];
+    [...docT, ...viewT, tex.atlas].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+    gl.uniform1i(prog.u.uDocA, 0); gl.uniform1i(prog.u.uDocFg, 1); gl.uniform1i(prog.u.uDocBg, 2);
+    gl.uniform1i(prog.u.uViewA, 3); gl.uniform1i(prog.u.uViewFg, 4); gl.uniform1i(prog.u.uViewBg, 5);
+    gl.uniform1i(prog.u.uAtlas, 6);
+    gl.uniform2f(prog.u.uCell, CELL_PX.w * dpr, CELL_PX.h * dpr);
+    gl.uniform1f(prog.u.uHeight, heightPx);
+    gl.uniform1f(prog.u.uScroll, scrollPx);
+    gl.uniform1i(prog.u.uAtlasCols, ATLAS_COLS);
+    gl.uniform1i(prog.u.uBoldRow, atlasRows);
+    gl.uniform1f(prog.u.uAtlasRows, atlasRows * 2);
+    gl.uniform1i(prog.u.uRampN, ramp.length);
+    gl.uniform1fv(prog.u.uInk, Float32Array.from({ length: 24 }, (_, i) => ink[i] ?? 1));
+    gl.uniform3fv(prog.u.uBg, BG);
+    gl.uniform1f(prog.u.uOverlay, isOverlay ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
   const draw = (now: number): void => {
@@ -250,43 +368,47 @@ export function mountGl(opts: { still: boolean }): Display | null {
     if (atlasDirty || cs.dirty) uploadAtlas();
     if (docDirty) rebuildDoc();
     if (cs.dirty) uploadAtlas();
-    const sy = scrollY;
-    if (sy !== lastScroll) { lastScroll = sy; viewDirty = true; }
     if (viewDirty) rebuildView();
-    // The cursor, where the hero's words end: a block that blinks, as a terminal's does.
-    if (rd.cursor && !opts.still && now - cursorT > 530) {
+    // The cursor, where the hero's words end: a block that blinks, as a terminal's does, while its
+    // row is on screen (off it, nothing is drawn for it).
+    const cursorY = rd.cursor ? rd.cursor[0] * CELL_PX.h - scrollY : -1;
+    if (rd.cursor && !opts.still && now - cursorT > 530 && cursorY > -CELL_PX.h && cursorY < cssH) {
       cursorT = now; cursorOn = !cursorOn;
       if (cursorOn) doc.glyph(rd.cursor[0], rd.cursor[1], cs.index("█"), TEXT); else doc.erase(rd.cursor[0], rd.cursor[1], rd.cursor[0], rd.cursor[1]);
-      drawDirty = docUp = true;
+      changed(rd.cursor[0], rd.cursor[0]);
     }
-    if (!drawDirty) return;
-    drawDirty = false;
-    // Only a layer that changed goes up again: a scroll moves nothing in the document's.
-    if (docUp) { upload(tex.docA, doc, doc.a); upload(tex.docFg, doc, doc.fg); upload(tex.docBg, doc, doc.bg); docUp = false; }
-    if (viewUp) { upload(tex.viewA, view, view.a); upload(tex.viewFg, view, view.fg); upload(tex.viewBg, view, view.bg); viewUp = false; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.useProgram(prog.p);
-    ([tex.docA, tex.docFg, tex.docBg, tex.viewA, tex.viewFg, tex.viewBg, tex.atlas] as const).forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
-    gl.uniform1i(prog.u.uDocA, 0); gl.uniform1i(prog.u.uDocFg, 1); gl.uniform1i(prog.u.uDocBg, 2);
-    gl.uniform1i(prog.u.uViewA, 3); gl.uniform1i(prog.u.uViewFg, 4); gl.uniform1i(prog.u.uViewBg, 5);
-    gl.uniform1i(prog.u.uAtlas, 6);
-    gl.uniform2f(prog.u.uCell, CELL_PX.w * dpr, CELL_PX.h * dpr);
-    gl.uniform1f(prog.u.uHeight, canvas.height);
-    gl.uniform1f(prog.u.uScroll, sy * dpr);
-    gl.uniform1i(prog.u.uAtlasCols, ATLAS_COLS);
-    gl.uniform1i(prog.u.uBoldRow, atlasRows);
-    gl.uniform1f(prog.u.uAtlasRows, atlasRows * 2);
-    gl.uniform1i(prog.u.uRampN, ramp.length);
-    gl.uniform1fv(prog.u.uInk, Float32Array.from({ length: 24 }, (_, i) => ink[i] ?? 1));
-    gl.uniform3fv(prog.u.uBg, BG);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    frames++;
-    // What the frame cost the main thread, for the tests and a profiler: the count and the mean of
-    // the last frames, in data attributes.
+    if (!docUp && !viewUp && !dirtyStrips.size && !allStrips) return;
+    // Only what changed goes up again: the document layer's changed rows, or the viewport layer.
+    if (docUp) {
+      if (docUp[1] === Infinity) { upload(tex.docA, doc, doc.a); upload(tex.docFg, doc, doc.fg); upload(tex.docBg, doc, doc.bg); }
+      else { uploadRows(tex.docA, doc, doc.a, docUp[0], docUp[1]); uploadRows(tex.docFg, doc, doc.fg, docUp[0], docUp[1]); uploadRows(tex.docBg, doc, doc.bg, docUp[0], docUp[1]); }
+      docUp = null;
+    }
+    if (viewUp) { upload(tex.viewA, view, view.a); upload(tex.viewFg, view, view.fg); upload(tex.viewBg, view, view.bg); viewUp = false; overlayDirty = true; }
+    // The strips whose cells changed, each drawn whole in one pass and handed over as a bitmap; the
+    // overlay when what is fixed on screen changed.
+    const sh = Math.round(STRIP * dpr);
+    const todo = allStrips ? strips.map((_, i) => i) : [...dirtyStrips.keys()].filter((i) => i < strips.length);
+    for (const i of todo) {
+      pass(i * STRIP * dpr, sh, false);
+      strips[i].ctx.transferFromImageBitmap(glCanvas.transferToImageBitmap());
+      frames++;
+    }
+    dirtyStrips.clear();
+    allStrips = false;
+    if (overlayDirty) {
+      pass(0, overlay.height, true);
+      overlayCtx.transferFromImageBitmap(glCanvas.transferToImageBitmap());
+      overlayDirty = false;
+      frames++;
+    }
+    // What the frame cost the main thread, for the tests and a profiler: the count of passes drawn
+    // and the mean of the last frames, in data attributes.
     msSum += performance.now() - start; msN++;
-    if (msN >= 10) { canvas.dataset.ms = (msSum / msN).toFixed(2); msSum = 0; msN = 0; }
-    canvas.dataset.frames = String(frames);
+    if (msN >= 10) { overlay.dataset.ms = (msSum / msN).toFixed(2); msSum = 0; msN = 0; }
+    overlay.dataset.frames = String(frames);
   };
+  let overlayDirty = true;
 
   const loop = (now: number): void => {
     raf = requestAnimationFrame(loop);
@@ -302,16 +424,25 @@ export function mountGl(opts: { still: boolean }): Display | null {
   // phone's address bar coming and going as the page scrolls) is not a new layout.
   const onResize = (): void => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { if (size()) docDirty = true; }, 80); };
   const onView = (): void => { viewDirty = true; };
-  const onLost = (e: Event): void => { e.preventDefault(); lost = true; stop(); canvas.dataset.state = "lost"; };
-  // The page changing under the display: read again. The diagrams' own <pre>s change as they draw
+  // A touch drag moves a collapsed caret about and reports a selection change at every move: only a
+  // selection that is or was something is one.
+  let hadSelection = false;
+  const onSelection = (): void => {
+    const sel = getSelection();
+    const has = !!sel && !sel.isCollapsed;
+    if (has || hadSelection) viewDirty = true;
+    hadSelection = has;
+  };
+  const onLost = (e: Event): void => { e.preventDefault(); lost = true; stop(); overlay.dataset.state = "lost"; };
+  // The page changing under the display: read again. A drawing's own layers change as it draws
   // (ignored: the display draws them itself); a fixed element changing (a popup typing in) needs
-  // only the viewport layer; the canvas's own attributes are its own business.
+  // only the viewport layer; the display's own canvases are its own business.
   const mo = new MutationObserver((ms) => {
     for (const m of ms) {
       const t = m.target instanceof Element ? m.target : m.target.parentElement;
-      if (!t || t === canvas || t.closest("canvas")) continue;
-      // The canvas's own coming and going is not the page changing.
-      if (m.type === "childList" && [...m.addedNodes, ...m.removedNodes].every((n) => n === canvas)) continue;
+      if (!t || t === overlay || t === stripsEl || t.closest(".ascii-strips, canvas")) continue;
+      // The display's own canvases coming and going is not the page changing.
+      if (m.type === "childList" && [...m.addedNodes, ...m.removedNodes].every((n) => n === overlay || n === stripsEl)) continue;
       // An attribute set to what it already was changes nothing.
       if (m.type === "attributes" && m.attributeName && t.getAttribute(m.attributeName) === m.oldValue) continue;
       // A drawing's own layers change as it draws, and its wrapper's font is the cell's: not the page.
@@ -319,7 +450,7 @@ export function mountGl(opts: { still: boolean }): Display | null {
       if (rd.fixed.some((f) => f === t || f.contains(t))) { viewDirty = true; continue; }
       docDirty = true;
       // What asked for the page to be read again, for a profile.
-      canvas.dataset.why = `${m.type}:${t.tagName}.${t.className}${m.attributeName ? `[${m.attributeName}]` : ""}`;
+      overlay.dataset.why = `${m.type}:${t.tagName}.${t.className}${m.attributeName ? `[${m.attributeName}]` : ""}`;
       return;
     }
   });
@@ -328,10 +459,12 @@ export function mountGl(opts: { still: boolean }): Display | null {
     fontPx: px,
     grid(pre, g, over) {
       const was = grids.get(pre);
-      grids.set(pre, { g, over });
+      grids.set(pre, { g, over, rows: was?.rows });
       // The same drawing with nothing over it, again: nothing to draw.
       if (was && was.g === g && !was.over?.size && !over?.size) return;
-      if (!docDirty) { drawGrid(pre, g, over); drawDirty = docUp = true; }
+      if (!docDirty) drawGrid(pre, g, over, !was || was.g !== g);
+      // The diagrams' ticks drawn, for the tests (what a tick may cost is bounded per tick).
+      overlay.dataset.ticks = String(Number(overlay.dataset.ticks ?? 0) + 1);
     },
     destroy() {
       stop();
@@ -339,42 +472,43 @@ export function mountGl(opts: { still: boolean }): Display | null {
       clearTimeout(resizeT);
       document.removeEventListener("visibilitychange", onVisible);
       removeEventListener("resize", onResize);
-      document.removeEventListener("selectionchange", onView);
+      document.removeEventListener("selectionchange", onSelection);
       document.removeEventListener("focusin", onView);
       document.removeEventListener("focusout", onView);
-      canvas.removeEventListener("webglcontextlost", onLost);
+      glCanvas.removeEventListener("webglcontextlost", onLost);
       root.style.removeProperty("--ascii-font");
       gl.getExtension("WEBGL_lose_context")?.loseContext();
-      canvas.remove();
+      overlay.remove();
+      stripsEl.remove();
     },
   };
 
   // The document layer's glyphs as text, a region of cells (a light reads as ░, nothing as a space),
   // for the tests to check that what the page says stays said.
-  Object.defineProperty(canvas, "asciiText", { value: (r0: number, c0: number, rows: number, cols: number): string[] => {
+  Object.defineProperty(overlay, "asciiText", { value: (r0: number, c0: number, nrows: number, ncols: number): string[] => {
     const out: string[] = [];
-    for (let r = r0; r < r0 + rows; r++) {
+    for (let r = r0; r < r0 + nrows; r++) {
       let line = "";
-      for (let c = c0; c < c0 + cols; c++) { const g = doc.glyphAt(r, c); line += g >= cs.first ? cs.chars[g - cs.first] : g > 0 ? "░" : doc.lightAt(r, c) > 0 ? "░" : " "; }
+      for (let c = c0; c < c0 + ncols; c++) { const g = doc.glyphAt(r, c); line += g >= cs.first ? cs.chars[g - cs.first] : g > 0 ? "░" : doc.lightAt(r, c) > 0 ? "░" : " "; }
       out.push(line);
     }
     return out;
   } });
-  document.body.prepend(canvas);
-  canvas.dataset.state = opts.still ? "still" : "live";
+  document.body.prepend(stripsEl, overlay);
+  overlay.dataset.state = opts.still ? "still" : "live";
   remeasure();
   size();
   draw(performance.now());
   // LabMono may still be on its way: measured and read again in it when it lands.
-  document.fonts?.load(`${px}px LabMono`).then(() => { if (!lost && canvas.isConnected) { remeasure(); docDirty = true; } }, () => undefined);
+  document.fonts?.load(`${px}px LabMono`).then(() => { if (!lost && overlay.isConnected) { remeasure(); docDirty = true; } }, () => undefined);
   start();
   mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "hidden", "style", "data-state", "data-open", "data-on", "aria-expanded", "open"] });
   document.addEventListener("visibilitychange", onVisible);
   addEventListener("resize", onResize);
-  document.addEventListener("selectionchange", onView);
+  document.addEventListener("selectionchange", onSelection);
   document.addEventListener("focusin", onView);
   document.addEventListener("focusout", onView);
-  canvas.addEventListener("webglcontextlost", onLost);
+  glCanvas.addEventListener("webglcontextlost", onLost);
+  void cssW;
   return display;
 }
-

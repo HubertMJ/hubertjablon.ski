@@ -459,16 +459,17 @@ test.describe("ASCII mode's display", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     return errors;
   };
-  // How many of a 64x64 sample of the canvas's pixels are lit, read right after a frame is drawn
-  // (the drawing buffer is there until the frame is composited).
+  // How many of a 64x64 sample of the page's first strip are lit, read after a frame is drawn.
   const lit = (page: Parameters<Parameters<typeof test>[2]>[0]["page"]) => page.locator("canvas.ascii-screen").evaluate((c: HTMLCanvasElement) => new Promise<number>((res) => {
     const seen = c.dataset.frames;
     const tick = (): void => {
       if (c.dataset.frames === seen) { requestAnimationFrame(tick); return; }
+      // The first strip of the page (the overlay is clear but for the header).
+      const strip = document.querySelector<HTMLCanvasElement>("canvas.ascii-strip")!;
       const o = document.createElement("canvas");
       o.width = 64; o.height = 64;
       const x = o.getContext("2d")!;
-      x.drawImage(c, 0, 0, 64, 64);
+      x.drawImage(strip, 0, 0, 64, 64);
       const d = x.getImageData(0, 0, 64, 64).data;
       let n = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++;

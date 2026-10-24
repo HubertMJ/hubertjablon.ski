@@ -1,6 +1,7 @@
-// The display's one program (index.ts), WebGL2 GLSL: one triangle over the canvas, and for each
-// device pixel the cell it is in, read from the viewport layer (what is fixed on screen) or, where
-// that is empty, from the document layer at the page's scroll; the cell's glyph from the atlas, or,
+// The display's one program (index.ts), WebGL2 GLSL: one triangle over the target (a strip of the
+// page, or the viewport's overlay), and for each device pixel the cell it is in, read from the
+// viewport layer (what is fixed on screen) or, where that is empty, from the document layer at the
+// strip's offset; the cell's glyph from the atlas, or,
 // for a light, the ramp glyph its brightness earns (denser the brighter, a sparse dither when faint);
 // in the cell's colours, inverted where marked. Nothing is blurred or glowed: a cell is a glyph.
 
@@ -23,6 +24,7 @@ uniform float uAtlasRows;
 uniform int uRampN;        // ramp glyphs, at indices 1..uRampN
 uniform float uInk[24];    // each ramp glyph's coverage, lightest first
 uniform vec3 uBg;
+uniform float uOverlay;    // 1: drawing the viewport's layer alone, clear wherever it has nothing
 out vec4 o;
 const int BOLD = 1, HAS_BG = 2, LIGHT = 4, INV = 8, FILL = 16;
 void main(){
@@ -41,11 +43,12 @@ void main(){
   // A background the viewport layer gives (a popup's, a header's) covers the document under it even
   // where it has no glyph of its own: a fixed thing is in front of the page.
   if(!inView && (va.b & HAS_BG) != 0) bg = texelFetch(uViewBg, vc, 0).rgb;
+  if(uOverlay > 0.5 && !inView && (va.b & HAS_BG) == 0){ o = vec4(0.); return; }
   // Inverted (the selection, the focus): a glyph in its background's colour on its own; an empty cell
   // the block's colour through.
-  if((va.b & INV) != 0){
+  if((a.b & INV) != 0){
     if((a.r | a.g) != 0 || (a.b & LIGHT) != 0){ vec3 t = fg; fg = bg; bg = t; }
-    else if((va.b & FILL) != 0) bg = texelFetch(uViewBg, vc, 0).rgb;
+    else if((a.b & FILL) != 0) bg = inView ? texelFetch(uViewBg, vc, 0).rgb : texelFetch(uDocBg, dc, 0).rgb;
   }
   int g = a.r | (a.g << 8);
   float k = 1.;

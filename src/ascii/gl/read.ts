@@ -138,22 +138,41 @@ export function cells(rd: Reader, rc: DOMRect, oy: number): [number, number, num
   return [r0, c0, r0 + Math.max(1, Math.round(rc.height / rd.ch)) - 1, c0 + Math.max(1, Math.round(rc.width / rd.cw)) - 1];
 }
 
-/** Marks the cells of `rects` (viewport coordinates) in the viewport layer as a block in `fill`: the
- * selection, the focused element. A cell with something in it is inverted by the shader; an empty
- * one takes the colour as its background, so the block is solid, as a terminal's is. */
-export function invert(rd: Reader, rects: Iterable<DOMRect>, fill: [number, number, number]): void {
+/** A cell changed by a mark, with what it held before, so the mark can be undone. */
+export type Mark = { i: number; a: number; bg: [number, number, number, number] };
+
+/** Marks the cells of `rects` (viewport coordinates, `oy` the page's scroll) in the document layer as
+ * a block in `fill`: the selection, the focused element. A cell with something in it is inverted by
+ * the shader; an empty one takes the colour as its background, so the block is solid, as a
+ * terminal's is. Returns what was changed, for `unmark`. */
+export function mark(rd: Reader, rects: Iterable<DOMRect>, fill: [number, number, number], oy: number): Mark[] {
+  const out: Mark[] = [];
+  const l = rd.doc;
   for (const rc of rects) {
     if (rc.width < 1 || rc.height < 1) continue;
-    const [r0, c0, r1, c1] = cells(rd, rc, 0);
-    for (let r = Math.max(0, r0); r <= Math.min(rd.view.rows - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(rd.view.cols - 1, c1); c++) {
-      const i = (r * rd.view.cols + c) * 4;
-      rd.view.a[i + 2] |= INV | FILL;
-      if (!(rd.view.a[i + 2] & HAS_BG)) { rd.view.bg[i] = fill[0]; rd.view.bg[i + 1] = fill[1]; rd.view.bg[i + 2] = fill[2]; rd.view.bg[i + 3] = 255; }
+    const [r0, c0, r1, c1] = cells(rd, rc, oy);
+    for (let r = Math.max(0, r0); r <= Math.min(l.rows - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(l.cols - 1, c1); c++) {
+      const i = (r * l.cols + c) * 4;
+      out.push({ i, a: l.a[i + 2], bg: [l.bg[i], l.bg[i + 1], l.bg[i + 2], l.bg[i + 3]] });
+      l.a[i + 2] |= INV | FILL;
+      if (!(l.a[i + 2] & HAS_BG)) { l.bg[i] = fill[0]; l.bg[i + 1] = fill[1]; l.bg[i + 2] = fill[2]; l.bg[i + 3] = 255; }
     }
+  }
+  return out;
+}
+
+/** Undoes marks, last first. */
+export function unmark(rd: Reader, marks: Mark[]): void {
+  const l = rd.doc;
+  for (let k = marks.length - 1; k >= 0; k--) {
+    const m = marks[k];
+    if (m.i + 3 >= l.a.length) continue;
+    l.a[m.i + 2] = m.a;
+    l.bg[m.i] = m.bg[0]; l.bg[m.i + 1] = m.bg[1]; l.bg[m.i + 2] = m.bg[2]; l.bg[m.i + 3] = m.bg[3];
   }
 }
 
 /** The flags for an inverted cell (fg and bg swapped by the shader) and for the block's colour behind
- * an empty one, set on the viewport layer. */
+ * an empty one. */
 export const INV = 8, FILL = 16;
 export { BOLD };

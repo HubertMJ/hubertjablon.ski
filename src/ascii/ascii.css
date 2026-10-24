@@ -50,7 +50,12 @@ html.ascii *, html.ascii *::before, html.ascii *::after { border-radius: 0 !impo
  * is opaque and takes no pointer, so links, focus and selection are the DOM's), read into cells and
  * drawn by the GPU, one glyph per cell. The large viewport's height, so a phone's address bar coming
  * and going does not resize it. */
-.ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100vh; height: 100lvh; display: block; pointer-events: none; background: var(--bg); }
+/* The strips: the page's glyphs, drawn once, in a layer over the page the browser scrolls itself; the
+ * overlay: what stays on screen (the header, a popup, a toast), clear elsewhere, fixed over them. */
+.ascii-strips { position: absolute; top: 0; left: 0; width: 100%; z-index: 2147482998; pointer-events: none; background: var(--bg); overflow: hidden; }
+.ascii-strip { position: absolute; left: 0; display: block; }
+.ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100vh; height: 100lvh; display: block; pointer-events: none; }
+html.ascii-gl body { position: relative; }
 html.ascii-gl body::after { display: none; }
 html.ascii-gl .ascii-toast { z-index: 0; }
 /* The page's text is set on the display's cell (LabMono at --ascii-font, the size whose advance is one

@@ -406,8 +406,11 @@ function frame(v: View, still: boolean): void {
   }
   // The drawing is rendered once per drawing; each frame only its layer is, with the frame's cells.
   if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
-  if (display) display.grid(v.pre, g, over);
-  else g.renderOver(v.layer, over);
+  if (display) {
+    display.grid(v.pre, g, over);
+    // Whatever the layer drew before the display arrived is the display's now.
+    if (v.layer.firstChild) v.layer.replaceChildren();
+  } else g.renderOver(v.layer, over);
   // Sized to the column it sits in: as large as 14px allows, never wider than its container.
   fit(v.pre, g.w, 14, v.pre.parentElement ?? v.pre);
   popup(v, focus, still);

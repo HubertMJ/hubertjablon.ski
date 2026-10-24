@@ -40,14 +40,12 @@ const trafficPlugin = {
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "site-assets"), { recursive: true });
 
-const result = await esbuild.build({
+const common = {
   absWorkingDir: root,
-  entryPoints: ["src/landing.ts", "src/theme.ts", "src/styles.css"],
   outdir: join(out, "site-assets"),
   entryNames: "[name]-[hash]",
   bundle: true,
   minify: true,
-  format: "iife",
   target: ["es2022", "chrome110", "firefox110", "safari16"],
   metafile: true,
   legalComments: "none",
@@ -56,10 +54,18 @@ const result = await esbuild.build({
   assetNames: "[name]-[hash]",
   logLevel: "warning",
   plugins: [trafficPlugin],
-});
+};
+// theme.ts is a classic render-blocking script and the stylesheet is a stylesheet: one IIFE build. The
+// page's own script is a module, built as ESM with splitting so that what it only import()s on demand
+// (ASCII mode's WebGL display, src/ascii/gl) is a chunk of its own, fetched when the mode turns on and
+// never on a normal visit.
+const results = [
+  await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css"], format: "iife" }),
+  await esbuild.build({ ...common, entryPoints: ["src/landing.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
+];
 
 const names = { "diagram.wide": diagram.svg(diagram.wide()), "diagram.narrow": diagram.svg(diagram.narrow()), "diagram.panel": diagram.panel() };
-for (const [file, meta] of Object.entries(result.metafile.outputs)) {
+for (const [file, meta] of results.flatMap((r) => Object.entries(r.metafile.outputs))) {
   if (!meta.entryPoint) continue;
   const ext = file.endsWith(".css") ? "css" : "js";
   names[`${basename(meta.entryPoint).replace(/\.(ts|css)$/, "")}.${ext}`] = basename(file);

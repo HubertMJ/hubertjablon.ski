@@ -32,7 +32,9 @@ const RAMP_N = 14;
 const ATLAS_COLS = 32;
 const BG: [number, number, number] = [0x07 / 255, 0x09 / 255, 0x0a / 255];
 /** What the display draws itself (the diagrams), or what is not to be seen. */
-const SKIP = "canvas, .ascii-dg, .ascii-src, .ascii-bg, .ascii-said, .np-slot, script, style, template";
+const SKIP = "canvas, .ascii-dg, .ascii-dg-fx, .ascii-src, .ascii-bg, .ascii-said, .np-slot, script, style, template";
+const SEED = [...` !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_\`abcdefghijklmnopqrstuvwxyz{|}~`,
+  ..."─│┌┐└┘├┤┬┴┼╭╮╰╯┄┆═║╔╗╚╝▶◀▲▼■□▓▒░█·…–—×⇄→←↑↓≠≈°", ..."ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"];
 
 interface Prog { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 
@@ -101,8 +103,24 @@ function measure(cw: number, ch: number): { ramp: string[]; ink: number[]; px: n
   mc.width = cw; mc.height = ch;
   const mx = mc.getContext("2d", { willReadFrequently: true });
   if (!mx) return null;
-  mx.font = "100px LabMono, ui-monospace, monospace";
-  const px = fontPx(mx.measureText("M").width / 100);
+  // The font size at which a hundred characters of the page's own text are exactly a hundred cells
+  // wide, measured at that size (a renderer may round advances to whole pixels at one size and not
+  // another; a canvas rounds a single glyph's, which over a long line would put glyphs a cell off).
+  const ruler = document.createElement("span");
+  ruler.textContent = "0".repeat(100);
+  ruler.setAttribute("aria-hidden", "true");
+  ruler.style.setProperty("position", "absolute");
+  ruler.style.setProperty("visibility", "hidden");
+  ruler.style.setProperty("white-space", "nowrap");
+  let px = fontPx(0.60205); // LabMono's advance, 1233/2048 em
+  document.body.append(ruler);
+  for (let i = 0; i < 3; i++) {
+    ruler.style.setProperty("font", `${px.toFixed(4)}px LabMono, ui-monospace, monospace`);
+    const cw = ruler.getBoundingClientRect().width / 100;
+    if (!(cw > 1) || Math.abs(cw - CELL_PX.w) < 0.005) break;
+    px *= CELL_PX.w / cw;
+  }
+  ruler.remove();
   const dpx = (px * cw) / CELL_PX.w;
   mx.font = `${dpx}px LabMono, ui-monospace, monospace`; mx.textAlign = "center"; mx.textBaseline = "middle"; mx.fillStyle = "#fff";
   const cover = (chr: string): number => {
@@ -132,10 +150,13 @@ export function mountGl(opts: { still: boolean }): Display | null {
 
   let dpr = pickDpr(devicePixelRatio), cols = 0, rows = 0, cssH = 0, ramp: string[] = [], ink: number[] = [], px = fontPx(0), atlasRows = 1;
   const cs = new Charset(1 + RAMP_N);
+  // The characters a page is likely to use, in the atlas from the start: a new one later means the
+  // atlas is drawn and uploaded again, a long task on a slow phone, so that should be rare.
+  for (const ch of SEED) cs.index(ch);
   const doc = new Layer(1, 1), view = new Layer(1, 1);
   const rd: Reader = { cs, cw: CELL_PX.w, ch: CELL_PX.h, doc, view, skip: (el) => el.matches(SKIP), fixed: [], cursorAfter: ".hero__lead, main h1", cursor: null };
   const grids = new Map<HTMLElement, { g: Grid; over?: Over }>();
-  let docDirty = true, viewDirty = true, atlasDirty = true, drawDirty = true;
+  let docDirty = true, viewDirty = true, atlasDirty = true, drawDirty = true, docUp = true, viewUp = true;
   let raf = 0, last = -1e9, frames = 0, lost = false, lastScroll = -1, cursorOn = true, cursorT = 0, msSum = 0, msN = 0;
   let resizeT = 0;
 
@@ -164,16 +185,19 @@ export function mountGl(opts: { still: boolean }): Display | null {
   };
 
   /** The grid from the canvas's own box (100lvh: a phone's address bar coming and going does not resize it). */
-  const size = (): void => {
+  const size = (): boolean => {
     const r = canvas.getBoundingClientRect();
     const d = pickDpr(devicePixelRatio);
     const c = Math.ceil(r.width / CELL_PX.w), w = Math.ceil(r.height / CELL_PX.h);
-    if (c === cols && w === rows && d === dpr && cssH === r.height) return;
+    if (c === cols && w === rows && d === dpr && cssH === r.height) return false;
+    const relayout = c !== cols || d !== dpr;
     cols = c; rows = w; cssH = r.height;
     if (d !== dpr) { dpr = d; remeasure(); }
     canvas.width = Math.round(r.width * dpr);
     canvas.height = Math.round(r.height * dpr);
-    docDirty = viewDirty = true;
+    viewDirty = true;
+    if (relayout) docDirty = true;
+    return relayout;
   };
 
   /** The page read into the document layer, then the diagrams drawn back over their places. */
@@ -183,11 +207,13 @@ export function mountGl(opts: { still: boolean }): Display | null {
     const t0 = performance.now();
     read(rd, document.body);
     canvas.dataset.read = (performance.now() - t0).toFixed(1);
+    canvas.dataset.reads = String(Number(canvas.dataset.reads ?? 0) + 1);
+    canvas.dataset.readLog = `${canvas.dataset.readLog ?? ""} ${Math.round(t0)}:${canvas.dataset.why ?? "start"}`.slice(-400);
     for (const [pre, g] of grids) if (pre.isConnected) drawGrid(pre, g.g, g.over);
     if (rd.cursor && cursorOn && !opts.still) doc.glyph(rd.cursor[0], rd.cursor[1], cs.index("█"), TEXT);
     docDirty = false;
     viewDirty = true;
-    drawDirty = true;
+    drawDirty = docUp = true;
   };
   /** The viewport layer: the fixed and sticky elements, then the selection and the focus inverted. */
   const rebuildView = (): void => {
@@ -198,7 +224,7 @@ export function mountGl(opts: { still: boolean }): Display | null {
     const f = document.activeElement;
     if (f && f !== document.body && f.matches(":focus-visible")) invert(rd, f.getClientRects(), rgb(getComputedStyle(f).color) ?? TEXT);
     viewDirty = false;
-    drawDirty = true;
+    drawDirty = viewUp = true;
   };
   const drawGrid = (pre: HTMLElement, g: Grid, over?: Over): void => {
     const rect = pre.getBoundingClientRect();
@@ -230,12 +256,13 @@ export function mountGl(opts: { still: boolean }): Display | null {
     if (rd.cursor && !opts.still && now - cursorT > 530) {
       cursorT = now; cursorOn = !cursorOn;
       if (cursorOn) doc.glyph(rd.cursor[0], rd.cursor[1], cs.index("█"), TEXT); else doc.erase(rd.cursor[0], rd.cursor[1], rd.cursor[0], rd.cursor[1]);
-      drawDirty = true;
+      drawDirty = docUp = true;
     }
     if (!drawDirty) return;
     drawDirty = false;
-    upload(tex.docA, doc, doc.a); upload(tex.docFg, doc, doc.fg); upload(tex.docBg, doc, doc.bg);
-    upload(tex.viewA, view, view.a); upload(tex.viewFg, view, view.fg); upload(tex.viewBg, view, view.bg);
+    // Only a layer that changed goes up again: a scroll moves nothing in the document's.
+    if (docUp) { upload(tex.docA, doc, doc.a); upload(tex.docFg, doc, doc.fg); upload(tex.docBg, doc, doc.bg); docUp = false; }
+    if (viewUp) { upload(tex.viewA, view, view.a); upload(tex.viewFg, view, view.fg); upload(tex.viewBg, view, view.bg); viewUp = false; }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(prog.p);
     ([tex.docA, tex.docFg, tex.docBg, tex.viewA, tex.viewFg, tex.viewBg, tex.atlas] as const).forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
@@ -270,7 +297,9 @@ export function mountGl(opts: { still: boolean }): Display | null {
   const stop = (): void => { cancelAnimationFrame(raf); raf = 0; };
 
   const onVisible = (): void => { if (document.hidden) stop(); else start(); };
-  const onResize = (): void => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { size(); docDirty = true; }, 80); };
+  // The page is read again when the display's grid changed (a new width); a change of height alone (a
+  // phone's address bar coming and going as the page scrolls) is not a new layout.
+  const onResize = (): void => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { if (size()) docDirty = true; }, 80); };
   const onView = (): void => { viewDirty = true; };
   const onLost = (e: Event): void => { e.preventDefault(); lost = true; stop(); canvas.dataset.state = "lost"; };
   // The page changing under the display: read again. The diagrams' own <pre>s change as they draw
@@ -280,11 +309,16 @@ export function mountGl(opts: { still: boolean }): Display | null {
     for (const m of ms) {
       const t = m.target instanceof Element ? m.target : m.target.parentElement;
       if (!t || t === canvas || t.closest("canvas")) continue;
+      // The canvas's own coming and going is not the page changing.
+      if (m.type === "childList" && [...m.addedNodes, ...m.removedNodes].every((n) => n === canvas)) continue;
       // An attribute set to what it already was changes nothing.
       if (m.type === "attributes" && m.attributeName && t.getAttribute(m.attributeName) === m.oldValue) continue;
-      if (m.type !== "attributes" && t.closest(".ascii-dg")) continue;
+      // A drawing's own layers change as it draws, and its wrapper's font is the cell's: not the page.
+      if (t.closest(".ascii-dg-wrap") && (m.type !== "attributes" || m.attributeName === "style")) continue;
       if (rd.fixed.some((f) => f === t || f.contains(t))) { viewDirty = true; continue; }
       docDirty = true;
+      // What asked for the page to be read again, for a profile.
+      canvas.dataset.why = `${m.type}:${t.tagName}.${t.className}${m.attributeName ? `[${m.attributeName}]` : ""}`;
       return;
     }
   });
@@ -296,7 +330,7 @@ export function mountGl(opts: { still: boolean }): Display | null {
       grids.set(pre, { g, over });
       // The same drawing with nothing over it, again: nothing to draw.
       if (was && was.g === g && !was.over?.size && !over?.size) return;
-      if (!docDirty) { drawGrid(pre, g, over); drawDirty = true; }
+      if (!docDirty) { drawGrid(pre, g, over); drawDirty = docUp = true; }
     },
     destroy() {
       stop();

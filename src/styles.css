@@ -1381,3 +1381,30 @@ html.slide-out-backward body > :not(.site-header) {
 /* The projects from work (served at /work/ by the work-mockups image): their cards' top edge, in the
    colour their box has in "The way in". */
 .card--work { border-top-color: var(--role-work); }
+
+/* ---------- ASCII mode's display (src/ascii/gl): the landing page on the display's cell ---------- */
+/* Everything on the display's cell: LabMono at the size whose advance is one cell wide (set by the
+ * display, measured), every line one cell tall, no letter-spacing, every box's padding whole cells. */
+html.ascii-gl body, html.ascii-gl :is(h1, h2, h3, h4, p, li, dd, dt, figcaption, a, button, .small, .eyebrow, .hero__lead, .brand, .brand__name, .brand__mark, .card__tags, .card__status, .btn, .site-nav a, .skills li, .about__sub) {
+  font-size: var(--ascii-font, 13.3px); line-height: 16px; letter-spacing: 0; }
+html.ascii-gl :is(.ascii-banner, .ascii-dg, .ascii-tip) { line-height: 16px; }
+html.ascii-gl :is(h1, h2, h3, .hero__lead) { font-weight: 700; margin-block: 0 16px; }
+html.ascii-gl :is(h1, h2, h3)::before { font-weight: 400; }
+html.ascii-gl .hero__lead { color: var(--text); max-width: 72ch; }
+html.ascii-gl .hero__lead strong { color: var(--accent); }
+html.ascii-gl .eyebrow { margin-block: 0 16px; }
+html.ascii-gl :is(p, .card__lead, .card__tags, .section__lead, .prose p) { margin-block: 0 16px; }
+html.ascii-gl .section__head { margin-bottom: 32px; }
+html.ascii-gl .section, html.ascii-gl .hero { padding-block: 48px; }
+html.ascii-gl .hero { background-image: none; }
+html.ascii-gl .site-header__inner { min-height: 48px; padding-block: 16px; }
+html.ascii-gl .card { padding: 16px; }
+html.ascii-gl .cards { gap: 16px; }
+html.ascii-gl .card__actions { margin-top: 16px; }
+html.ascii-gl .btn { display: inline-block; padding: 16px 8px; margin-block: 0; }
+html.ascii-gl .card__status { margin-block: 0 16px; }
+html.ascii-gl .card__dot { width: 8px; height: 16px; margin-right: 8px; vertical-align: top; }
+html.ascii-gl .skills { gap: 16px; }
+html.ascii-gl .skills li { padding: 16px 8px; }
+html.ascii-gl .site-footer__inner { padding-block: 32px; }
+html.ascii-gl .about__sub { margin-block: 32px 16px; }

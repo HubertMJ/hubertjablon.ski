@@ -599,7 +599,7 @@ test.describe("ASCII mock-ups", () => {
       await expect(page.locator("h1")).toHaveText("Hubert Jabłoński");
       await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Cloudflare edge");
       // One cell: LabMono's advance is 8 px at the page's font size, its lines 16 px.
-      expect(await page.evaluate(() => { const s = document.createElement("span"); s.textContent = "0".repeat(100); document.body.append(s); const w = s.getBoundingClientRect().width / 100; s.remove(); return [Math.round(w * 100) / 100, getComputedStyle(document.body).lineHeight]; })).toEqual([8, "16px"]);
+      expect(await page.evaluate(() => { const s = document.createElement("span"); s.textContent = "0".repeat(100); s.style.whiteSpace = "nowrap"; s.style.position = "absolute"; document.body.append(s); const w = s.getBoundingClientRect().width / 100; s.remove(); return [Math.round(w * 100) / 100, getComputedStyle(document.body).lineHeight]; })).toEqual([8, "16px"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator(".box__frame").first()).toContainText("┌─");
       if (mock === "b") await expect(page.locator("canvas.ascii-screen")).toHaveAttribute("data-state", "live");

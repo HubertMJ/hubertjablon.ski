@@ -49,7 +49,8 @@ const common = {
   outdir: join(out, "site-assets"),
   entryNames: "[name]-[hash]",
   bundle: true,
-  minify: true,
+  // NO_MINIFY=1 keeps the names, for a profile of the built page.
+  minify: !process.env.NO_MINIFY,
   target: ["es2022", "chrome110", "firefox110", "safari16"],
   metafile: true,
   legalComments: "none",

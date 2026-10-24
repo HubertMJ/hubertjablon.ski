@@ -15,7 +15,7 @@ function frame(el: HTMLElement): void {
   pre.setAttribute("aria-hidden", "true");
   el.prepend(pre);
   const draw = (): void => {
-    const cols = Math.round(el.clientWidth / 8), rows = Math.round(el.clientHeight / 16);
+    const cols = Math.round(el.offsetWidth / 8), rows = Math.round(el.offsetHeight / 16);
     if (cols < 4 || rows < 2) { pre.replaceChildren(); return; }
     const frag = document.createDocumentFragment();
     const title = el.dataset.title ? ` ${el.dataset.title.toUpperCase()} ` : "";
@@ -32,10 +32,35 @@ function frame(el: HTMLElement): void {
   new ResizeObserver(draw).observe(el);
 }
 
+/** The whole columns the viewport holds, less two of gutter each side, as --cols for tui.css. From the
+ * document's width and the design's 8 px cell before first paint (this script is a module, run
+ * before the page is painted); measured again once the fonts are in, in case a phone scaled the text
+ * (iOS, kept from it by text-size-adjust); then only when the width changes (a phone's address bar
+ * changes the height alone as the page scrolls). */
+let cell = 8, width = 0;
+function columns(): void {
+  width = document.documentElement.clientWidth;
+  document.documentElement.style.setProperty("--cols", String(Math.max(20, Math.floor(width / cell) - 4)));
+}
+function measure(): void {
+  const s = document.createElement("span");
+  s.textContent = "0".repeat(100);
+  s.style.setProperty("position", "absolute");
+  s.style.setProperty("visibility", "hidden");
+  s.style.setProperty("white-space", "nowrap"); // the page wraps anywhere; the ruler must not
+  document.body.append(s);
+  const cw = s.getBoundingClientRect().width / 100;
+  s.remove();
+  if (cw > 4 && Math.abs(cw - cell) > 0.05) { cell = cw; columns(); }
+}
+columns();
+(document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(measure), () => undefined);
+addEventListener("resize", () => { if (document.documentElement.clientWidth !== width) columns(); });
+
 for (const el of document.querySelectorAll<HTMLElement>(".box")) frame(el);
 // A node of the drawing that is not a link takes the keyboard's focus too, so a tap can ask what it does.
 for (const g of document.querySelectorAll<SVGElement>("svg [data-node]:not(a)")) if (!g.hasAttribute("tabindex")) g.setAttribute("tabindex", "0");
 
 // a: the character drawing in the DOM, no banner (the h1 is the name, set large); b: the display, and
 // the name in block letters over it.
-setupAscii(b ? "Hubert Jabłoński" : "", { display: b, cell: CELL });
+setupAscii(b ? "Hubert Jabłoński" : "", { display: b, cell: CELL, background: false });

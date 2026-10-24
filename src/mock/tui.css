@@ -7,6 +7,9 @@
 
 :root {
   --cell: 13.2879px;
+  /* The columns the viewport holds less two of gutter each side: set by mock.ts before first paint from
+   * the viewport's width and the cell; this is the narrowest phone's, should the script not run. */
+  --cols: 40;
   --bg: #07090a;
   --text: #c9d4c5;
   --text-muted: #8f9c90;
@@ -18,8 +21,9 @@
 }
 
 /* ---------- the grid ---------- */
-html.ascii:root, html.ascii:root[data-theme] { font-size: var(--cell); line-height: 16px; background: var(--bg); }
-html.ascii body { margin: 0; font: 400 var(--cell)/16px "LabMono", ui-monospace, monospace; color: var(--text); background: var(--bg); }
+*, *::before, *::after { box-sizing: border-box; }
+html.ascii:root, html.ascii:root[data-theme] { font-size: var(--cell); line-height: 16px; background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
+html.ascii body { margin: 0; font: 400 var(--cell)/16px "LabMono", ui-monospace, monospace; color: var(--text); background: var(--bg); overflow-wrap: anywhere; }
 html.ascii body::after { display: none; }
 /* Everything the same size, on the line (the h1 below is the one exception, sized in whole cells). */
 html.ascii :is(h2, h3, p, li, a, figcaption, .small, .btn, .eyebrow) { font-size: var(--cell); line-height: 1lh; letter-spacing: 0; }
@@ -32,8 +36,10 @@ html.ascii a:hover, html.ascii a:focus-visible { background: var(--accent); colo
 html.ascii strong { color: var(--accent); font-weight: 700; }
 .skip-link { position: absolute; left: 2ch; top: -3lh; } .skip-link:focus { top: 1lh; }
 
-/* The measure: 96 columns, two of gutter each side on a phone. */
-.wrap { width: min(96ch, 100% - 4ch); margin-inline: auto; }
+/* The measure: 96 columns, or on a narrow screen the whole columns the viewport holds less two of
+ * gutter each side (--cols, set by mock.ts from the real width and the measured cell, so a frame drawn
+ * to a box is exactly as wide as the box). */
+.wrap { width: calc(min(96, var(--cols)) * 1ch); max-width: 100%; margin-inline: auto; }
 
 /* ---------- the header: one row, two on a phone ---------- */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
@@ -68,15 +74,17 @@ html.ascii h3 { font-weight: 700; } html.ascii h3::before { content: "### "; col
 .small { color: var(--text-muted); }
 /* A box: a frame of box-drawing characters (mock.ts draws it to the box's measured size), the content
  * one row and two columns in from it. */
-.box { position: relative; padding: 1lh 2ch; }
+.box { position: relative; padding: 1lh 2ch; border: 0; }
 .box__frame { position: absolute; inset: 0; margin: 0; font: inherit; line-height: 1lh; white-space: pre; color: var(--frame); pointer-events: none; user-select: none; overflow: hidden; }
 .box__frame .t { color: var(--text-muted); font-weight: 700; }
 
 /* The way in: the figure breaks out of the measure so the wide drawing has its 176 columns on a desktop. */
-.entry-figure { width: min(180ch, 100% - 4ch); margin: 1lh auto 0; }
+.entry-figure { width: calc(min(180, var(--cols)) * 1ch); max-width: 100%; margin: 1lh auto 0; }
+@media (max-width: 760px) { .entry-figure { padding-inline: 1ch; } }
 .entry-figure figcaption { margin-top: 1lh; max-width: 92ch; }
 .entry-map--wide { display: none; }
-@media (min-width: 761px) { .entry-map--wide { display: block; } .entry-map--narrow { display: none; } }
+/* The wide drawing needs its 144 columns; narrower than that (a phone, in landscape too) the tall one shows. */
+@media (min-width: 1200px) { .entry-map--wide { display: block; } .entry-map--narrow { display: none; } }
 /* The drawing and its popup, without the landing page's glow. */
 .ascii-dg { margin-inline: auto; }
 .ascii-dg .pk, .ascii-dg .on, .ascii-dg .focus, .ascii-banner { text-shadow: none; }

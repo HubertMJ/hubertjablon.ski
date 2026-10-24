@@ -131,6 +131,36 @@ export class Grid {
     return undefined;
   }
 
+  /** Only a frame's overlay, for a layer over the drawn grid: the cells `over` names, on rows of
+   * spaces (so the drawing itself, rendered once, is not rebuilt every frame). */
+  renderOver(layer: HTMLElement, over: Over): void {
+    const frag = document.createDocumentFragment();
+    const byRow = new Map<number, [number, string, string][]>();
+    for (const [i, [ch, k]] of over) {
+      const r = Math.floor(i / this.w), c = i - r * this.w;
+      let row = byRow.get(r);
+      if (!row) byRow.set(r, (row = []));
+      row.push([c, ch ?? this.get(r, c), k]);
+    }
+    let text = "";
+    for (let r = 0; r < this.c.length; r++) {
+      const row = byRow.get(r)?.sort((a, b) => a[0] - b[0]);
+      if (row) {
+        let x = 0;
+        for (const [c, ch, k] of row) {
+          text += " ".repeat(c - x);
+          if (text) frag.append(text);
+          text = "";
+          const sp = document.createElement("span"); sp.className = k; sp.textContent = ch; frag.append(sp);
+          x = c + 1;
+        }
+      }
+      text += "\n";
+    }
+    frag.append(text);
+    layer.replaceChildren(frag);
+  }
+
   render(pre: HTMLElement, over?: Over): void {
     const frag = document.createDocumentFragment();
     for (let r = 0; r < this.c.length; r++) {

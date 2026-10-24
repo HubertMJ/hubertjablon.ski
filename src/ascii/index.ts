@@ -76,14 +76,16 @@ export const bigText = (s: string, slim = false): string[] => {
 /** The largest font size, at most `max` px, at which the pre's drawn text fits its container. Measured
  * on the drawing itself, not assumed: some platforms round each glyph's advance to whole pixels. */
 const fitted = new WeakMap<HTMLElement, string>();
-function fit(pre: HTMLElement, cols: number, max: number): void {
+function fit(pre: HTMLElement, cols: number, max: number, styled: HTMLElement = pre): void {
   // On the display, or a page on a grid, every drawn character is one cell: the cell's font, whatever was asked.
   if (display) max = display.fontPx; else if (cellFont) max = cellFont;
-  const avail = contentWidth(pre.parentElement);
-  const key = `${Math.round(avail)}:${cols}:${max}:${document.fonts?.check("12px LabMono") ?? true}`;
+  // Nothing measured (a layout flush every frame would be) unless the window's width, the columns,
+  // the size asked or the font changed since the last fit.
+  const key = `${innerWidth}:${cols}:${max}:${document.fonts?.check("12px LabMono") ?? true}`;
   if (fitted.get(pre) === key) return;
+  const avail = contentWidth(styled.parentElement);
   const fits = (size: number): boolean => {
-    pre.style.setProperty("--fs", `${size.toFixed(2)}px`);
+    styled.style.setProperty("--fs", `${size.toFixed(2)}px`);
     return pre.scrollWidth <= avail + 0.5;
   };
   let fs = Math.min(max, avail / cols / 0.602);
@@ -104,7 +106,7 @@ function contentWidth(el: Element | null): number {
 }
 
 // ---------- the parts the mode adds, and how they are taken away ----------
-interface View { svg: SVGSVGElement; pre: HTMLPreElement; d: Drawing; dirty: boolean; onScreen: boolean; mo: MutationObserver; io: IntersectionObserver;
+interface View { svg: SVGSVGElement; pre: HTMLPreElement; /** The frame's layer over the drawing, rebuilt each frame instead of the drawing. */ layer: HTMLPreElement; d: Drawing; dirty: boolean; onScreen: boolean; mo: MutationObserver; io: IntersectionObserver;
   /** On the display, the drawing whose plain grid the pre holds (for its size): rendered once per drawing. */
   shown?: Drawing;
   packets: { e: Drawing["edges"][number]; pos: number; step: number }[]; fx: Map<string, number>; wasLit: Map<Element, boolean>; wasState: Map<string, string>; t: number;
@@ -126,7 +128,7 @@ let display: Display | null = null;
 let relayout: (() => void) | null = null;
 /** How the mode is wanted: with the GPU display (default), and, for a page laid out on a character
  * grid (the mock-ups), the font size of its cell, so every drawn character is one cell there too. */
-let wantDisplay = true, cellFont: number | null = null;
+let wantDisplay = true, cellFont: number | null = null, wantField = true;
 
 /** The display behind the page: the GPU one (./gl, fetched now, not before) where WebGL2 is there,
  * else the slow CSS field. Whichever it is, it is gone again with the mode. */
@@ -147,7 +149,7 @@ async function mountDisplay(still: boolean): Promise<void> {
     relayout?.();
     const dd = d;
     cleanups.push(() => { dd.destroy(); display = null; root.classList.remove("ascii-gl"); });
-  } else mountField(still);
+  } else if (wantField) mountField(still);
 }
 
 function mountField(still: boolean): void {
@@ -222,7 +224,8 @@ function mount(): void {
     added.push(pre);
     // The glitch is the field's; on the display the banner stands (its rows would be read again each time).
     if (!still) timers.push(window.setInterval(() => { if (!document.hidden && !display) draw(); }, 320));
-    const onResize = (): void => draw();
+    let width = innerWidth;
+    const onResize = (): void => { if (innerWidth !== width) { width = innerWidth; draw(); } };
     addEventListener("resize", onResize);
     cleanups.push(() => removeEventListener("resize", onResize));
     relayout = draw;
@@ -234,7 +237,10 @@ function mount(): void {
   watch = new MutationObserver(() => scan());
   watch.observe(document.body, { childList: true, subtree: true });
   timers.push(window.setInterval(() => { if (!document.hidden) for (const v of views) frame(v, still); }, still ? 500 : TICK_MS));
-  const onResize = (): void => { for (const v of views) v.dirty = true; };
+  // A change of width lays the drawings out again; a change of height alone (a phone's address bar
+  // coming and going as the page scrolls) changes nothing here.
+  let width = innerWidth;
+  const onResize = (): void => { if (innerWidth === width) return; width = innerWidth; for (const v of views) v.dirty = true; };
   addEventListener("resize", onResize);
   cleanups.push(() => removeEventListener("resize", onResize));
 }
@@ -244,7 +250,7 @@ function unmount(): void {
   timers = [];
   watch?.disconnect();
   watch = null;
-  for (const v of views) { v.mo.disconnect(); v.io.disconnect(); v.pre.remove(); v.tip.remove(); v.svg.classList.remove("ascii-src"); }
+  for (const v of views) { v.mo.disconnect(); v.io.disconnect(); v.pre.parentElement?.remove(); v.tip.remove(); v.svg.classList.remove("ascii-src"); }
   views = [];
   added.forEach((el) => el.remove());
   added = [];
@@ -254,16 +260,24 @@ function unmount(): void {
 function scan(): void {
   views = views.filter((v) => {
     if (v.svg.isConnected) return true;
-    v.mo.disconnect(); v.io.disconnect(); v.pre.remove(); v.tip.remove();
+    v.mo.disconnect(); v.io.disconnect(); v.pre.parentElement?.remove(); v.tip.remove();
     return false;
   });
   for (const svg of document.querySelectorAll<SVGSVGElement>("svg")) {
     if (views.some((v) => v.svg === svg) || !svg.querySelector("g[data-node]")) continue;
     const narrow = /narrow/.test(svg.getAttribute("class") ?? "");
+    // The drawing, rendered once per drawing, and over it the frame's layer (packets, a lit box's
+    // flicker and fill), the only part rebuilt each frame; both in a wrapper that sizes them alike.
+    const wrap = document.createElement("div");
+    wrap.className = "ascii-dg-wrap";
     const pre = document.createElement("pre");
     pre.className = `ascii-dg${narrow ? " ascii-dg--narrow" : ""}`;
     pre.setAttribute("aria-hidden", "true");
-    svg.after(pre);
+    const layer = document.createElement("pre");
+    layer.className = "ascii-dg-fx";
+    layer.setAttribute("aria-hidden", "true");
+    wrap.append(pre, layer);
+    svg.after(wrap);
     svg.classList.add("ascii-src");
     const tip = document.createElement("pre");
     tip.className = "ascii-tip";
@@ -271,7 +285,7 @@ function scan(): void {
     tip.hidden = true;
     // In a modal dialog (the vLLM mock-up's About drawer) the popup must sit in it: the dialog is above the page.
     (svg.closest("dialog") ?? document.body).append(tip);
-    const v: View = { svg, pre, d: fromSvg(svg, columns(svg, narrow)), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
+    const v: View = { svg, pre, layer, d: fromSvg(svg, columns(svg, narrow)), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
       io: new IntersectionObserver((es) => { for (const e of es) v.onScreen = e.isIntersecting; }), packets: [], fx: new Map(), wasLit: new Map(), wasState: new Map(), t: 0,
       hover: null, tip, tipFor: null, tipT: 0 };
     // Words and gauges change as a story plays: redraw the grid then (states are read every frame).
@@ -325,11 +339,11 @@ function frame(v: View, still: boolean): void {
   // (Rects, not its own display: a page may hide the variant by hiding its container.)
   const shown = v.svg.getClientRects().length > 0;
   // Set only on a change: setting the same value again still counts as a mutation to the display.
-  if (v.pre.hidden === shown) v.pre.hidden = !shown;
+  if (v.pre.hidden === shown) { v.pre.hidden = !shown; v.layer.hidden = !shown; }
   if (!shown) { if (!v.tip.hidden) v.tip.hidden = true; return; }
   // Off screen: no drawing, but keep its size right (the font arriving, a resize), so nothing jumps
   // when it scrolls in.
-  if (!v.onScreen && v.t > 0) { fit(v.pre, v.d.g.w, 14); if (!v.tip.hidden) v.tip.hidden = true; return; }
+  if (!v.onScreen && v.t > 0) { fit(v.pre, v.d.g.w, 14, v.pre.parentElement ?? v.pre); if (!v.tip.hidden) v.tip.hidden = true; return; }
   if (v.dirty) {
     v.d = fromSvg(v.svg, columns(v.svg, /narrow/.test(v.pre.className)));
     v.dirty = false;
@@ -390,13 +404,12 @@ function frame(v: View, still: boolean): void {
     const k = st !== "idle" ? STATE_K[st] ?? b.k : b.k;
     for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, [display ? null : "·", `fill ${focused ? "focus" : "on"} ${k}`]);
   }
-  if (display) {
-    // The pre holds the plain grid for its size only; the frame is drawn on the display.
-    if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
-    display.grid(v.pre, g, over);
-  } else g.render(v.pre, over);
+  // The drawing is rendered once per drawing; each frame only its layer is, with the frame's cells.
+  if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
+  if (display) display.grid(v.pre, g, over);
+  else g.renderOver(v.layer, over);
   // Sized to the column it sits in: as large as 14px allows, never wider than its container.
-  fit(v.pre, g.w, 14);
+  fit(v.pre, g.w, 14, v.pre.parentElement ?? v.pre);
   popup(v, focus, still);
   v.t++;
 }
@@ -459,11 +472,12 @@ function set(on: boolean, announce = true): void {
 
 /** Wire the hidden switch, and mount the mode if the page opened in it. `title` is the banner's text
  * (none: no banner). `display: false` keeps the mode in CSS and DOM; `cell` says the page is laid out
- * on a character grid of that font size. */
-export function setupAscii(title: string, opts: { display?: boolean; cell?: number } = {}): void {
+ * on a character grid of that font size; `background: false` leaves out the field behind the page. */
+export function setupAscii(title: string, opts: { display?: boolean; cell?: number; background?: boolean } = {}): void {
   banner = title;
   wantDisplay = opts.display ?? true;
   cellFont = opts.cell ?? null;
+  wantField = opts.background ?? true;
   let typed = "";
   addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement | null;

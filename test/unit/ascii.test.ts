@@ -42,6 +42,9 @@ describe("ASCII mode: the character grid", () => {
   it("wraps words at the middle dots and spaces", () => {
     expect(wrap("Security Analytics · beacon monitor", 20)).toEqual(["Security Analytics ·", "beacon monitor"]);
     expect(wrap("short", 20)).toEqual(["short"]);
+    // A word longer than the line breaks after a hyphen, not in the middle of a syllable.
+    expect(wrap("self-defending-portfolio", 22)).toEqual(["self-defending-", "portfolio"]);
+    expect(wrap("Self-defending cluster", 22)).toEqual(["Self-defending cluster"]);
   });
 
   it("block letters: five rows, every row the same width; slim ones three cells a letter", () => {

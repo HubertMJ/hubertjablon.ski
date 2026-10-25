@@ -29,6 +29,8 @@ async function layout(page: Page) {
       axis: document.documentElement.clientWidth / 2,
       mids: { column: mid(document.querySelector(".hero .wrap")!), header: mid(document.querySelector(".site-header__inner")!), figure: mid(document.querySelector(".entry-figure")!), drawing: mid(document.querySelector("pre.ascii-dg:not([hidden])")!) },
       lefts: { column: document.querySelector(".hero .wrap")!.getBoundingClientRect().left, figure: document.querySelector(".entry-figure")!.getBoundingClientRect().left },
+      // Every eyebrow whole, ┌─[ … ]──, its closing bracket drawn and on screen.
+      eyebrows: [...document.querySelectorAll(".eyebrow")].map((e) => { const r = e.getBoundingClientRect(); return { close: getComputedStyle(e, "::after").content, right: r.right }; }),
     };
   }, BOXES);
 }
@@ -102,6 +104,8 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     for (const [name, x] of Object.entries(l.mids)) expect(Math.abs(x - l.axis), `${w}x${h}: ${name} off the axis by ${(x - l.axis).toFixed(1)} px`).toBeLessThanOrEqual(8);
     expect(l.lefts.column % 8, `${w}x${h}: column on a cell`).toBe(0);
     expect(l.lefts.figure % 8, `${w}x${h}: figure on a cell`).toBe(0);
+    expect(l.eyebrows.length).toBe(4);
+    for (const e of l.eyebrows) { expect(e.close, `${w}x${h}: an eyebrow's closing bracket`).toMatch(/\]──/); expect(e.right, `${w}x${h}: an eyebrow on screen`).toBeLessThanOrEqual(w); }
     // Straight: every drawn run at the cell's advance, frames the width of their boxes, text inside
     // them; then again with a node focused (its popup drawn too).
     expect(await straight(page), `${w}x${h}`).toEqual([]);

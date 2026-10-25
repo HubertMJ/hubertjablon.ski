@@ -29,11 +29,12 @@ const role = (el: Element): string => {
   return all.match(/role--([\w-]+)/)?.[1] ?? all.match(/\bem-(site|project|lab|work|path)\b/)?.[1] ?? "neutral";
 };
 
-/** Word-wrap one line to `w` characters, breaking at " · " or spaces. */
+/** Word-wrap one line to `w` characters, breaking at " · " or spaces; a word longer than the line
+ * (a repository's name on a phone) breaks after a hyphen rather than being cut. */
 export function wrap(s: string, w: number): string[] {
   const out: string[] = [];
   let line = "";
-  for (const word of s.split(/(?<= · )|(?<= )/)) {
+  for (const word of s.split(/(?<= · )|(?<= )|(?<=-)(?=\S)/)) {
     if ([...(line + word).trimEnd()].length > w && line) { out.push(line.trimEnd()); line = ""; }
     line += word;
   }

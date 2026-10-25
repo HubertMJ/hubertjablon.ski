@@ -72,10 +72,12 @@ html.ascii .site-header__tools { display: none; }
 
 /* ---------- the hero ---------- */
 html.ascii .hero { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); background: none; border: 0; }
-html.ascii .eyebrow { font-weight: 400; color: var(--detect); text-transform: uppercase; letter-spacing: 0; margin: 0 0 var(--row); }
+/* The eyebrow as a titled line, ┌─[ TITLE ]──, whole at every width: a long one (on a phone) wraps
+ * under its own first letter, and the closing bracket stays with the last word. */
+html.ascii .eyebrow { font-weight: 400; color: var(--detect); text-transform: uppercase; letter-spacing: 0; margin: 0 0 var(--row);
+  padding-left: calc(4 * var(--cw)); text-indent: calc(-4 * var(--cw)); }
 html.ascii .eyebrow::before, html.ascii .eyebrow::after { text-transform: none; }
-/* On a phone the line's end would wrap alone under a long eyebrow: the frame opens and stays open. */
-@media (max-width: 760px) { html.ascii .eyebrow::after { content: none; } }
+html.ascii .eyebrow::after { content: "\00a0]──"; }
 /* The name: large mono text, three cells tall (two on a phone), still on the grid: its advance is
  * three cells wide and its line three tall. */
 html.ascii h1 { font-size: calc(var(--cell) * 3); line-height: calc(3 * var(--row)); font-weight: 700; letter-spacing: 0; color: var(--accent); margin: 0 0 var(--row); }

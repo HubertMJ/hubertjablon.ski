@@ -11,6 +11,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site-assets/{{styles.css}}">
+<link rel="stylesheet" href="/site-assets/{{terminal.css}}">
 <script src="/site-assets/{{theme.js}}"></script>
 <script type="module" src="/site-assets/{{landing.js}}"></script>
 </head>
@@ -56,35 +57,35 @@
         <p class="section__lead">The last three are systems I built and run at work. Their code isn't public, so their pages are mock-ups and descriptions written for this site.</p>
       </header>
       <ul class="cards" role="list">
-        <li class="card card--live">
+        <li class="card card--live" data-title="live">
           <p class="card__status"><span class="card__dot" aria-hidden="true"></span>Live</p>
           <h3 class="card__title"><a href="/cluster/">Self-defending cluster</a></h3>
           <p class="card__lead">A hardened k3s cluster you can attack from your browser. Falco detects, Falco Talon terminates or quarantines the pod, and an OpenSearch SIEM on its own VM correlates what happened. Everything is deployed from git.</p>
           <p class="card__tags">k3s · Cilium · Argo CD · Kyverno · Falco · OpenSearch · cosign</p>
           <p class="card__actions"><a class="btn btn--primary" href="/cluster/">Attack it</a> <a class="btn btn--ghost" href="/cluster/#how">How it works</a></p>
         </li>
-        <li class="card card--live">
+        <li class="card card--live" data-title="live">
           <p class="card__status"><span class="card__dot" aria-hidden="true"></span>Live</p>
           <h3 class="card__title"><a href="/lab/">Detection lab</a></h3>
           <p class="card__lead">An incident generator writes ATT&amp;CK scenarios as the Windows events they would leave. The first one: four copies of one program, each with a new hash and a new name. Which rules still catch them, and do they add up to one incident?</p>
           <p class="card__tags">Sigma · OpenSearch Alerting · Sysmon · MITRE ATT&amp;CK</p>
           <p class="card__actions"><a class="btn btn--ghost" href="/lab/">Open the lab</a></p>
         </li>
-        <li class="card card--work">
+        <li class="card card--work" data-title="mock-up">
           <p class="card__status">Mock-up</p>
           <h3 class="card__title"><a href="/work/vllm/">Multi-GPU LLM deployment manager</a></h3>
           <p class="card__lead">Several vLLM engines on one four-GPU host behind one OpenAI-compatible endpoint: memory admitted from measured profiles, models booked in advance, cold starts the client never sees. Here as a clickable mock-up on made-up data.</p>
           <p class="card__tags">vLLM · Docker · FastAPI · React</p>
           <p class="card__actions"><a class="btn btn--ghost" href="/work/vllm/">Open the mock-up</a></p>
         </li>
-        <li class="card card--work">
+        <li class="card card--work" data-title="how it works">
           <p class="card__status">How it works</p>
           <h3 class="card__title"><a href="/work/bridge/">Git forge ⇄ AI agent bridge</a></h3>
           <p class="card__lead">Mention an AI agent in an issue or a pull request and the answer comes back in the same thread. A queue, isolated runs, usage limits, checkpoints and review passes keep it unattended and in bounds.</p>
           <p class="card__tags">Webhooks · Claude Code · Python · SSE</p>
           <p class="card__actions"><a class="btn btn--ghost" href="/work/bridge/">How it works</a></p>
         </li>
-        <li class="card card--work">
+        <li class="card card--work" data-title="tool">
           <p class="card__status">Tool</p>
           <h3 class="card__title"><a href="/work/flota/">Flota</a></h3>
           <p class="card__lead">A fleet of AI coding sessions for one project: a manager that can only delegate, sections in their own terminals, and a guard that holds the account's usage limits without spending a token. Built and used on a real project, then rewritten from scratch as a general tool; the source goes public once it has been tested on more projects.</p>
@@ -102,7 +103,7 @@
         <h2 id="entry-title">How a request reaches this site</h2>
         <p class="section__lead">Every page here comes through one door: Cloudflare, a tunnel the VM dials out to, and a gateway that sends each path to the project that owns it. Each project is its own repository, built and signed by its own CI, and deployed to the same cluster from git.</p>
       </header>
-      <figure class="entry-figure">
+      <figure class="entry-figure" data-title="the way in">
         {{diagram.wide}}
         {{diagram.narrow}}
         {{diagram.panel}}
@@ -140,7 +141,7 @@
         <li>Grafana, Loki &amp; VictoriaMetrics</li>
       </ul>
       </div>
-      <aside class="card card--me elsewhere" aria-labelledby="elsewhere-title">
+      <aside class="card card--me elsewhere" aria-labelledby="elsewhere-title" data-title="elsewhere">
         <p class="card__status">Elsewhere</p>
         <h3 class="card__title" id="elsewhere-title">Where else to find me</h3>
         <ul class="elsewhere__list" role="list">

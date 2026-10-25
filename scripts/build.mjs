@@ -63,7 +63,7 @@ const common = {
 // page's own script is a module, built as ESM with splitting so that anything it only import()s on
 // demand is a chunk of its own, fetched then and never on a normal visit.
 const results = [
-  await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css"], format: "iife" }),
+  await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css", "src/terminal/terminal.css"], format: "iife" }),
   await esbuild.build({ ...common, entryPoints: ["src/landing.ts", "src/mock/mock.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
   await esbuild.build({ ...common, entryPoints: ["src/mock/tui.css"], format: "iife" }),
 ];

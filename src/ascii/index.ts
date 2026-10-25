@@ -15,6 +15,7 @@
 
 import { boxFx, packet, pick, type Over } from "./grid";
 import { fromSvg, wrap, type Drawing } from "./svg";
+import { mountGrid } from "./tui";
 
 import { KEY } from "./prepaint";
 
@@ -120,9 +121,10 @@ let banner = "";
 const cleanups: (() => void)[] = [];
 
 /** How the mode is wanted: for a page laid out on a character grid (the landing page, the mock-up),
- * the font size of its cell, so every drawn character is one cell there too; and whether this module
- * draws the field behind the page (a page on a grid draws its own in CSS). */
-let cellFont: number | null = null, wantField = true;
+ * the font size of its cell, so every drawn character is one cell there too; the boxes the grid frames
+ * (tui.ts), if this module is to lay the grid out with the mode; and whether this module draws the
+ * field behind the page (a page on a grid draws its own in CSS). */
+let cellFont: number | null = null, gridBoxes: string | null = null, wantField = true;
 
 /** The slow field of characters behind the page, gone again with the mode. */
 function mountField(still: boolean): void {
@@ -153,6 +155,7 @@ function mountField(still: boolean): void {
 function mount(): void {
   const still = calm();
   if (wantField) mountField(still);
+  if (gridBoxes) cleanups.push(mountGrid(gridBoxes));
 
   // The banner over the page's title.
   const h1 = document.querySelector("main h1");
@@ -453,11 +456,13 @@ function set(on: boolean, announce = true): void {
 }
 
 /** Wire the hidden switch, and mount the mode if the page opened in it. `title` is the banner's text
- * (none: no banner). `cell` says the page is laid out on a character grid of that font size;
- * `background: false` leaves out the field behind the page. */
-export function setupAscii(title: string, opts: { cell?: number; background?: boolean } = {}): void {
+ * (none: no banner). `cell` says the page is laid out on a character grid of that font size; `grid`
+ * names the boxes to frame on it when the mode is on (a page always in the mode lays its grid out
+ * itself); `background: false` leaves out the field behind the page. */
+export function setupAscii(title: string, opts: { cell?: number; grid?: string; background?: boolean } = {}): void {
   banner = title;
   cellFont = opts.cell ?? null;
+  gridBoxes = opts.grid ?? null;
   wantField = opts.background ?? true;
   let typed = "";
   addEventListener("keydown", (e) => {

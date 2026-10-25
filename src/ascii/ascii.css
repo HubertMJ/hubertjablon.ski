@@ -66,7 +66,7 @@ html.ascii :is(.card, .panel, .project, .lab-vm-tile, .li-rulecard) { border-sty
 
 /* The banner over the title. */
 .ascii-banner { margin: 0 0 1rem; font: 700 var(--fs, 12px)/1.17 "LabMono", monospace;
-  color: var(--accent); white-space: pre; overflow: hidden; user-select: none; text-shadow: 0 0 12px rgba(126 224 143 / 0.35); }
+  color: var(--accent); white-space: pre; overflow: hidden; user-select: none; }
 .ascii-glitch { color: var(--role-entry); }
 html.ascii .ascii-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -84,11 +84,10 @@ html:not(.ascii) .ascii-dg-wrap { display: none; }
 .ascii-dg-fx .z { color: #3a463e; }
 .ascii-dg .z { color: #3a463e; } .ascii-dg .z-t { color: var(--neutral); font-weight: 700; } .ascii-dg .z-s { color: var(--text-faint); }
 .ascii-dg .lbl, .ascii-dg-fx .lbl { color: var(--text-faint); }
-.ascii-dg .pk, .ascii-dg-fx .pk { font-weight: 700; text-shadow: 0 0 8px currentColor; }
+.ascii-dg .pk, .ascii-dg-fx .pk { font-weight: 700; }
 .ascii-dg .fill, .ascii-dg-fx .fill { opacity: 0.5; }
-.ascii-dg .on, .ascii-dg-fx .on, .ascii-dg .focus, .ascii-dg-fx .focus { text-shadow: 0 0 8px currentColor; }
 .ascii-dg .focus, .ascii-dg-fx .focus { background: rgba(126 224 143 / 0.16); }
-.ascii-dg .inv, .ascii-dg-fx .inv { font-weight: 700; text-shadow: none; color: #07090a; }
+.ascii-dg .inv, .ascii-dg-fx .inv { font-weight: 700; color: #07090a; }
 .ascii-dg [class*="-t"], .ascii-dg-fx [class*="-t"] { font-weight: 700; }
 .ascii-dg [class*="-s"], .ascii-dg-fx [class*="-s"] { color: var(--text-faint); }
 /* Each role: a dim frame and line at rest, its full colour when lit, reached or inverted. */

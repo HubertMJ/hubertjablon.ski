@@ -3,6 +3,7 @@
 // is sent there with it - a navigation, never a scroll on this page. So is the old ?mock=1.
 
 import { setupAscii } from "./ascii";
+import { CELL } from "./ascii/tui";
 import { sayHello } from "./console-hello";
 import { mountNodePanels } from "./node-panel";
 import { setupThemeToggle } from "./lib/theme-toggle";
@@ -17,7 +18,9 @@ toCluster();
 addEventListener("hashchange", toCluster);
 document.documentElement.classList.add("js");
 setupThemeToggle();
-setupAscii("Hubert Jabłoński");
+// ASCII mode here is a TUI on one character grid (src/terminal): the name is the h1, set large, no
+// banner; the field behind the page is the stylesheet's; the cards and the figure get frames.
+setupAscii("", { cell: CELL, background: false, grid: ".card, .entry-figure" });
 // "The way in": pointing at a box, tapping or focusing it shows its details under the drawing.
 mountNodePanels();
 // A greeting for whoever opens the console.

@@ -460,149 +460,11 @@ test("the entry diagram draws in its own fonts and keeps its clearances at every
   }
 });
 
-// ASCII mode's display (src/ascii/gl): with WebGL2 the whole viewport is a character-cell display,
-// the page read into cells and drawn in LabMono glyphs by the GPU (the diagrams as light and glyphs),
-// fetched only when the mode turns on; the DOM stays under it for links, focus, selection and screen
-// readers. Without WebGL2 the CSS look stands; with reduced motion nothing of the display's own moves.
-test.describe("ASCII mode's display", () => {
-  const watch = (page: Parameters<Parameters<typeof test>[2]>[0]["page"]): string[] => {
-    const errors: string[] = [];
-    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-    page.on("pageerror", (e) => errors.push(e.message));
-    return errors;
-  };
-  // How many of a 64x64 sample of the page's first strip are lit, read after a frame is drawn.
-  const lit = (page: Parameters<Parameters<typeof test>[2]>[0]["page"]) => page.locator("canvas.ascii-screen").evaluate((c: HTMLCanvasElement) => new Promise<number>((res) => {
-    const seen = c.dataset.frames;
-    const tick = (): void => {
-      if (c.dataset.frames === seen) { requestAnimationFrame(tick); return; }
-      // The first strip of the page (the overlay is clear but for the header).
-      const strip = document.querySelector<HTMLCanvasElement>("canvas.ascii-strip")!;
-      const o = document.createElement("canvas");
-      o.width = 64; o.height = 64;
-      const x = o.getContext("2d")!;
-      x.drawImage(strip, 0, 0, 64, 64);
-      const d = x.getImageData(0, 0, 64, 64).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++;
-      res(n);
-    };
-    requestAnimationFrame(tick);
-  }));
-
-  test("draws the page in glyphs, at 30 frames a second at most, pauses while hidden, and is gone with the mode", async ({ page }) => {
-    const errors = watch(page);
-    const chunks: string[] = [];
-    page.on("request", (r) => { if (/\/site-assets\/gl-/.test(r.url())) chunks.push(r.url()); });
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    expect(chunks, "a normal visit never fetches the display").toEqual([]);
-    await page.goto("/?ascii=1");
-    const canvas = page.locator("canvas.ascii-screen");
-    await expect(canvas).toHaveAttribute("data-state", "live");
-    expect(chunks).toHaveLength(1);
-    await expect(page.locator("html")).toHaveClass(/ascii-gl/);
-    await expect(page.locator(".ascii-bg")).toHaveCount(0);
-    // The page's text is set on the display's cell: one line is one cell tall, at the font size the
-    // display measured for LabMono.
-    expect(await page.evaluate(() => getComputedStyle(document.body).lineHeight)).toBe("16px");
-    expect(parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ascii-font")))).toBeGreaterThan(12);
-    // Something is drawn: part of the canvas is lit, not all of it. (The cursor blinks, so a frame comes.)
-    const n = await lit(page);
-    expect(n).toBeGreaterThan(40);
-    expect(n).toBeLessThan(64 * 64 - 40);
-    // Idle, it draws only for the cursor; and the page under it never moves on its own.
-    const f0 = Number(await canvas.getAttribute("data-frames"));
-    await page.waitForTimeout(1000);
-    const f1 = Number(await canvas.getAttribute("data-frames"));
-    expect(f1 - f0).toBeGreaterThanOrEqual(1);
-    expect(f1 - f0).toBeLessThanOrEqual(6);
-    expect(await page.evaluate(() => [scrollY, document.documentElement.scrollWidth <= innerWidth])).toEqual([0, true]);
-    // With the diagram on screen its packets move: frames come, no faster than 30 a second. The
-    // drawing's <pre> keeps its plain grid for its size and the pointer; the display draws it.
-    await page.locator("pre.ascii-dg:not([hidden])").evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
-    await page.waitForTimeout(300);
-    const d0 = Number(await canvas.getAttribute("data-frames"));
-    await page.waitForTimeout(1500);
-    const d1 = Number(await canvas.getAttribute("data-frames"));
-    expect(d1 - d0).toBeGreaterThan(2);
-    expect(d1 - d0).toBeLessThanOrEqual(50);
-    await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Cloudflare edge");
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    // The page behind it is still the page: it scrolls (the display is the viewport's height, the
-    // document is not) and its links take the pointer.
-    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight * 2)).toBe(true);
-    await page.locator('.site-nav a[href="#about"]').click();
-    await expect(page).toHaveURL(/#about$/);
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
-    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-    // Hidden, it stops (even the cursor).
-    await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
-    await page.waitForTimeout(150);
-    const f2 = Number(await canvas.getAttribute("data-frames"));
-    await page.waitForTimeout(1200);
-    expect(Number(await canvas.getAttribute("data-frames"))).toBe(f2);
-    await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => false }); document.dispatchEvent(new Event("visibilitychange")); });
-    await expect.poll(() => canvas.getAttribute("data-frames").then(Number), { timeout: 3000 }).toBeGreaterThan(f2);
-    // The keyboard's focus shows on the display: the focused link's cells are inverted (its text in
-    // the page's black on its own colour).
-    await page.locator('.site-nav a[href="#projects"]').focus();
-    await page.waitForTimeout(100);
-    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Projects");
-    // Off: nothing of it left.
-    await page.keyboard.type("ascii");
-    await expect(page.locator("html")).not.toHaveClass(/ascii/);
-    await expect(canvas).toHaveCount(0);
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ascii-font"))).toBe("");
-    expect(await page.evaluate(() => getComputedStyle(document.body).lineHeight)).not.toBe("16px");
-    expect(errors).toEqual([]);
-  });
-
-  test("without WebGL2 the mode keeps its CSS field", async ({ page }) => {
-    const errors = watch(page);
-    await page.addInitScript(() => {
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
-        return kind === "webgl2" ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
-      } as typeof get;
-    });
-    await page.goto("/?ascii=1");
-    await expect(page.locator("html")).toHaveClass(/ascii/);
-    await expect(page.locator(".ascii-bg")).toHaveCount(1);
-    await expect(page.locator("canvas.ascii-screen")).toHaveCount(0);
-    await expect(page.locator("html")).not.toHaveClass(/ascii-gl/);
-    await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Cloudflare edge");
-    await page.keyboard.type("ascii");
-    await expect(page.locator(".ascii-bg")).toHaveCount(0);
-    expect(errors).toEqual([]);
-  });
-
-  test("with reduced motion the display draws the page and then stands still, until it is scrolled", async ({ page }) => {
-    const errors = watch(page);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/?ascii=1");
-    const canvas = page.locator("canvas.ascii-screen");
-    await expect(canvas).toHaveAttribute("data-state", "still");
-    await page.waitForTimeout(1500);
-    // The page, read again as the font arrived and the banner was set in it: a few frames, then
-    // nothing moves of its own.
-    const f = Number(await canvas.getAttribute("data-frames"));
-    expect(f).toBeGreaterThanOrEqual(1);
-    expect(f).toBeLessThanOrEqual(8);
-    await page.waitForTimeout(1200);
-    expect(Number(await canvas.getAttribute("data-frames"))).toBe(f);
-    // A scroll is the visitor's: the display follows it.
-    await page.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
-    await expect.poll(() => canvas.getAttribute("data-frames").then(Number)).toBeGreaterThan(f);
-    expect(errors).toEqual([]);
-  });
-});
-
-// The two mock-ups of the ASCII look as the default view (src/mock): the same page on one character
-// grid, a in HTML and CSS, b under the WebGL display. Both load clean at both widths, keep the name
-// with its Polish letters in the DOM, and draw the diagram in characters.
+// The mock-up of the ASCII look as the default view (src/mock): the page on one character grid, in
+// HTML and CSS. It loads clean at both widths, keeps the name with its Polish letters in the DOM, and
+// draws the diagram in characters.
 test.describe("ASCII mock-ups", () => {
-  for (const mock of ["a", "b"] as const) {
+  for (const mock of ["a"] as const) {
     test(`mock-up ${mock} loads clean, on the grid, with the name and the diagram`, async ({ page }) => {
       const errors: string[] = [];
       page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -615,8 +477,7 @@ test.describe("ASCII mock-ups", () => {
       expect(await page.evaluate(() => { const s = document.createElement("span"); s.textContent = "0".repeat(100); s.style.whiteSpace = "nowrap"; s.style.position = "absolute"; document.body.append(s); const w = s.getBoundingClientRect().width / 100; s.remove(); return [Math.round(w * 100) / 100, getComputedStyle(document.body).lineHeight]; })).toEqual([8, "16px"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator(".box__frame").first()).toContainText("┌─");
-      if (mock === "b") await expect(page.locator("canvas.ascii-screen")).toHaveAttribute("data-state", "live");
-      else await expect(page.locator("canvas.ascii-screen")).toHaveCount(0);
+      await expect(page.locator("canvas")).toHaveCount(0);
       // The decorations are text once, not twice.
       expect(await page.locator(".eyebrow").first().evaluate((el) => `${getComputedStyle(el, "::before").content}|${el.textContent}`)).toMatch(/^none\|┌─\[ .* \]──$/);
       expect(errors).toEqual([]);
@@ -624,10 +485,10 @@ test.describe("ASCII mock-ups", () => {
   }
 });
 
-// The mock-ups on wide desktops: the text column and the figure, each a whole number of cells wide,
+// The mock-up on a wide desktop: the text column and the figure, each a whole number of cells wide,
 // are centred on the viewport within a cell of each other, and nothing is cut or scrolls sideways.
 test.describe("ASCII mock-ups on a wide desktop", () => {
-  for (const mock of ["a", "b"] as const) {
+  for (const mock of ["a"] as const) {
     test(`mock-up ${mock}: the column and the diagram share the viewport's axis at 1680, 1920, 2000 and 2560`, async ({ page }) => {
       for (const w of [1680, 1920, 2000, 2560]) {
         await page.setViewportSize({ width: w, height: 1000 });
@@ -651,10 +512,10 @@ test.describe("ASCII mock-ups on a wide desktop", () => {
   }
 });
 
-// The quiet field behind both mock-ups breathes while the page is still (a region of it with no text
+// The quiet field behind the mock-up breathes while the page is still (a region of it with no text
 // in it changes between two looks two seconds apart), and stands still with reduced motion.
 test.describe("ASCII mock-ups' field", () => {
-  for (const mock of ["a", "b"] as const) {
+  for (const mock of ["a"] as const) {
     test(`mock-up ${mock}: the field moves when idle and not under reduced motion`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       // A region right of the hero's words, under the header: field only (no cursor, no drawing).

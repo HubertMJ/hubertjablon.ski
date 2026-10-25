@@ -4,16 +4,15 @@
 // stored under one key on the origin, so it follows the visitor from page to page.
 //
 // What it changes: the stylesheet's html.ascii block re-skins the page as a terminal; this module puts
-// a character-cell display behind it (./gl: the way in as a lit room, ray-marched and written in
-// glyphs by the GPU, fetched only now; a slow CSS field where there is no WebGL2), a block-letter
-// banner over the title, and turns every diagram (any SVG with g[data-node]) into a character drawing
-// that follows the SVG's own state each frame. The SVG stays in the page, visually hidden, so screen
+// a slow field of characters behind it (unless the page draws its own in CSS), a block-letter banner
+// over the title, and turns every diagram (any SVG with g[data-node]) into a character drawing that
+// follows the SVG's own state each frame. The SVG stays in the page, visually hidden, so screen
 // readers, keyboard focus and click handlers keep using it; the drawing shows the focused node and
-// passes clicks on a box to its node.
+// passes clicks on a box to its node. Everything is DOM and CSS: no canvas, no WebGL (the owner tried
+// a full-page WebGL display and it stuttered even on a desktop).
 //
 // The same directory is copied into every repository that serves a page of the site.
 
-import type { Display } from "./gl";
 import { boxFx, packet, pick, type Over } from "./grid";
 import { fromSvg, wrap, type Drawing } from "./svg";
 
@@ -45,7 +44,7 @@ const FONT: Record<string, string[]> = {
 /** The accents, drawn in a row of their own above the letter: the acute (Ń Ó Ś Ć Ź) and the dot (Ż). */
 const ACCENT: Record<string, [string, string]> = { Ń: ["N", "  ██ "], Ó: ["O", "  ██ "], Ś: ["S", "  ██ "], Ć: ["C", "  ██ "], Ź: ["Z", "  ██ "], Ż: ["Z", "  █  "] };
 const ACCENT_SLIM: Record<string, string> = { Ń: " ██", Ó: " ██", Ś: " ██", Ć: " ██", Ź: " ██", Ż: " █ " };
-/** The same letters three cells wide, for the display on a phone, where every cell is one character
+/** The same letters three cells wide, for a grid on a phone, where every cell is one character
  * and the wide letters do not fit a word across. */
 const SLIM: Record<string, string[]> = {
   A: [" █ ", "█ █", "███", "█ █", "█ █"], B: ["██ ", "█ █", "██ ", "█ █", "██ "], C: ["███", "█  ", "█  ", "█  ", "███"], D: ["██ ", "█ █", "█ █", "█ █", "██ "],
@@ -77,8 +76,8 @@ export const bigText = (s: string, slim = false): string[] => {
  * on the drawing itself, not assumed: some platforms round each glyph's advance to whole pixels. */
 const fitted = new WeakMap<HTMLElement, string>();
 function fit(pre: HTMLElement, cols: number, max: number, styled: HTMLElement = pre): void {
-  // On the display, or a page on a grid, every drawn character is one cell: the cell's font, whatever was asked.
-  if (display) max = display.fontPx; else if (cellFont) max = cellFont;
+  // On a page laid out on a grid, every drawn character is one cell: the cell's font, whatever was asked.
+  if (cellFont) max = cellFont;
   // Nothing measured (a layout flush every frame would be) unless the window's width, the columns,
   // the size asked or the font changed since the last fit.
   const key = `${innerWidth}:${cols}:${max}:${document.fonts?.check("12px LabMono") ?? true}`;
@@ -107,7 +106,7 @@ function contentWidth(el: Element | null): number {
 
 // ---------- the parts the mode adds, and how they are taken away ----------
 interface View { svg: SVGSVGElement; pre: HTMLPreElement; /** The frame's layer over the drawing, rebuilt each frame instead of the drawing. */ layer: HTMLPreElement; d: Drawing; dirty: boolean; onScreen: boolean; mo: MutationObserver; io: IntersectionObserver;
-  /** On the display, the drawing whose plain grid the pre holds (for its size): rendered once per drawing. */
+  /** The drawing the pre holds: rendered once per drawing. */
   shown?: Drawing;
   packets: { e: Drawing["edges"][number]; pos: number; step: number }[]; fx: Map<string, number>; wasLit: Map<Element, boolean>; wasState: Map<string, string>; t: number;
   /** The box under the pointer, and the popup beside it (or beside the focused node). */
@@ -120,38 +119,12 @@ let watch: MutationObserver | null = null;
 let banner = "";
 const cleanups: (() => void)[] = [];
 
-let mountGen = 0;
-/** The GPU display while it is on: the diagrams draw into it instead of their <pre>s, and every
- * drawn text is sized to its cell. */
-let display: Display | null = null;
-/** Draws the banner again (on the display, in its cell font). */
-let relayout: (() => void) | null = null;
-/** How the mode is wanted: with the GPU display (default), and, for a page laid out on a character
- * grid (the mock-ups), the font size of its cell, so every drawn character is one cell there too. */
-let wantDisplay = true, cellFont: number | null = null, wantField = true;
+/** How the mode is wanted: for a page laid out on a character grid (the landing page, the mock-up),
+ * the font size of its cell, so every drawn character is one cell there too; and whether this module
+ * draws the field behind the page (a page on a grid draws its own in CSS). */
+let cellFont: number | null = null, wantField = true;
 
-/** The display behind the page: the GPU one (./gl, fetched now, not before) where WebGL2 is there,
- * else the slow CSS field. Whichever it is, it is gone again with the mode. */
-async function mountDisplay(still: boolean): Promise<void> {
-  const gen = ++mountGen;
-  let d: Display | null = null;
-  try {
-    d = wantDisplay ? (await import("./gl")).mountGl({ still }) : null;
-  } catch {
-    d = null; // the chunk did not arrive, or the GPU refused: the field below stands in
-  }
-  // The mode may have been turned off, or off and on, while the chunk was on its way.
-  if (gen !== mountGen || !root.classList.contains("ascii")) { d?.destroy(); return; }
-  if (d) {
-    root.classList.add("ascii-gl");
-    display = d;
-    for (const v of views) v.dirty = true;
-    relayout?.();
-    const dd = d;
-    cleanups.push(() => { dd.destroy(); display = null; root.classList.remove("ascii-gl"); });
-  } else if (wantField) mountField(still);
-}
-
+/** The slow field of characters behind the page, gone again with the mode. */
 function mountField(still: boolean): void {
   const bg = document.createElement("pre");
   bg.className = "ascii-bg";
@@ -179,7 +152,7 @@ function mountField(still: boolean): void {
 
 function mount(): void {
   const still = calm();
-  void mountDisplay(still);
+  if (wantField) mountField(still);
 
   // The banner over the page's title.
   const h1 = document.querySelector("main h1");
@@ -192,13 +165,13 @@ function mount(): void {
       const narrow = innerWidth <= 760 && words.length > 1;
       const rowsOf = (slim: boolean): string[] => (narrow ? words.flatMap((w, i) => [...(i ? [""] : []), ...bigText(w, slim)]) : bigText(banner, slim));
       let rows = rowsOf(false);
-      // On the display a cell is a character: letters that do not fit across are set slim, not shrunk.
-      if ((display || cellFont) && Math.max(...rows.map((l) => [...l].length)) > Math.floor(contentWidth(pre.parentElement) / 8)) rows = rowsOf(true);
+      // On a grid a cell is a character: letters that do not fit across are set slim, not shrunk.
+      if (cellFont && Math.max(...rows.map((l) => [...l].length)) > Math.floor(contentWidth(pre.parentElement) / 8)) rows = rowsOf(true);
       const frag = document.createDocumentFragment();
       rows.forEach((line, i) => {
         let buf = "";
         for (const ch of line) {
-          if (ch === "█" && !still && !display && Math.random() < 0.005) {
+          if (ch === "█" && !still && Math.random() < 0.005) {
             if (buf) frag.append(buf);
             buf = "";
             const s = document.createElement("span");
@@ -222,14 +195,11 @@ function mount(): void {
       cleanups.push(() => h1.classList.remove("ascii-said"));
     }
     added.push(pre);
-    // The glitch is the field's; on the display the banner stands (its rows would be read again each time).
-    if (!still) timers.push(window.setInterval(() => { if (!document.hidden && !display) draw(); }, 320));
+    if (!still) timers.push(window.setInterval(() => { if (!document.hidden) draw(); }, 320));
     let width = innerWidth;
     const onResize = (): void => { if (innerWidth !== width) { width = innerWidth; draw(); } };
     addEventListener("resize", onResize);
     cleanups.push(() => removeEventListener("resize", onResize));
-    relayout = draw;
-    cleanups.push(() => { relayout = null; });
   }
 
   // The diagrams, now and as pages mount new ones (the lab's incident drawing arrives with its data).
@@ -321,11 +291,11 @@ function scan(): void {
   }
 }
 
-/** A drawing's width in characters: 176 (48 for the phone variant); on the display, no more than
- * its container holds at one cell a character, so it never shrinks below the cell. */
+/** A drawing's width in characters: 176 (48 for the phone variant); on a grid, no more than its
+ * container holds at one cell a character, so it never shrinks below the cell. */
 function columns(svg: SVGSVGElement, narrow: boolean): number {
   const max = narrow ? 48 : 176;
-  if (!display && !cellFont) return max;
+  if (!cellFont) return max;
   const el = svg.closest("figure") ?? svg.parentElement;
   return Math.max(24, Math.min(max, Math.floor(contentWidth(el) / 8)));
 }
@@ -338,7 +308,6 @@ function frame(v: View, still: boolean): void {
   // The drawing follows its SVG: shown when the SVG's own layout would show it (wide or phone).
   // (Rects, not its own display: a page may hide the variant by hiding its container.)
   const shown = v.svg.getClientRects().length > 0;
-  // Set only on a change: setting the same value again still counts as a mutation to the display.
   if (v.pre.hidden === shown) { v.pre.hidden = !shown; v.layer.hidden = !shown; }
   if (!shown) { if (!v.tip.hidden) v.tip.hidden = true; return; }
   // Off screen: no drawing, but keep its size right (the font arriving, a resize), so nothing jumps
@@ -394,23 +363,18 @@ function frame(v: View, still: boolean): void {
     if (p.pos >= last) { v.packets.splice(i, 1); if (p.e.to && !v.fx.has(p.e.to)) v.fx.set(p.e.to, FX); }
     else p.pos = Math.min(p.pos + p.step, last);
   }
-  // The inside of a lit or focused box fills in (light on the display, faint dots in the DOM), so the
-  // lit node is the denser one.
+  // The inside of a lit or focused box fills in with faint dots, so the lit node is the denser one.
   for (const b of g.boxes.values()) {
     const el = nodes.get(b.id);
     const st = el?.getAttribute("data-state") ?? "idle";
     const focused = !!(el && focus && (el === focus || el.contains(focus)));
     if (st === "idle" && !focused) continue;
     const k = st !== "idle" ? STATE_K[st] ?? b.k : b.k;
-    for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, [display ? null : "·", `fill ${focused ? "focus" : "on"} ${k}`]);
+    for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, ["·", `fill ${focused ? "focus" : "on"} ${k}`]);
   }
   // The drawing is rendered once per drawing; each frame only its layer is, with the frame's cells.
   if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
-  if (display) {
-    display.grid(v.pre, g, over);
-    // Whatever the layer drew before the display arrived is the display's now.
-    if (v.layer.firstChild) v.layer.replaceChildren();
-  } else g.renderOver(v.layer, over);
+  g.renderOver(v.layer, over);
   // Sized to the column it sits in: as large as 14px allows, never wider than its container.
   fit(v.pre, g.w, 14, v.pre.parentElement ?? v.pre);
   popup(v, focus, still);
@@ -489,11 +453,10 @@ function set(on: boolean, announce = true): void {
 }
 
 /** Wire the hidden switch, and mount the mode if the page opened in it. `title` is the banner's text
- * (none: no banner). `display: false` keeps the mode in CSS and DOM; `cell` says the page is laid out
- * on a character grid of that font size; `background: false` leaves out the field behind the page. */
-export function setupAscii(title: string, opts: { display?: boolean; cell?: number; background?: boolean } = {}): void {
+ * (none: no banner). `cell` says the page is laid out on a character grid of that font size;
+ * `background: false` leaves out the field behind the page. */
+export function setupAscii(title: string, opts: { cell?: number; background?: boolean } = {}): void {
   banner = title;
-  wantDisplay = opts.display ?? true;
   cellFont = opts.cell ?? null;
   wantField = opts.background ?? true;
   let typed = "";

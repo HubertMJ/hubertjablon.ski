@@ -1,12 +1,10 @@
-// The two mock-ups of the ASCII look as the site's default view (src/mock/page.html, tui.css), the
-// same page both: a, a TUI on a grid in HTML and CSS, every character the DOM's own; b, the same DOM
-// under the WebGL display (src/ascii/gl). Which one this is: html[data-mock]. Here: the frames of the
-// boxes (box-drawing characters to each box's measured size) and the ASCII module in the right mode.
+// The mock-up of the ASCII look as the site's default view (src/mock/page.html, tui.css): a TUI on a
+// grid in HTML and CSS, every character the DOM's own. Here: the frames of the boxes (box-drawing
+// characters to each box's measured size) and the ASCII module in grid mode.
 
 import { setupAscii } from "../ascii";
 
 const CELL = 13.2879; // LabMono's advance is 1233/2048 em: 8 px at this size (tui.css, --cell)
-const b = document.documentElement.dataset.mock === "b";
 
 /** A frame of box-drawing characters round `el`, its title on the top edge, redrawn when its size changes. */
 function frame(el: HTMLElement): void {
@@ -69,6 +67,5 @@ for (const el of document.querySelectorAll<HTMLElement>(".box")) frame(el);
 // A node of the drawing that is not a link takes the keyboard's focus too, so a tap can ask what it does.
 for (const g of document.querySelectorAll<SVGElement>("svg [data-node]:not(a)")) if (!g.hasAttribute("tabindex")) g.setAttribute("tabindex", "0");
 
-// a: the character drawing in the DOM, no banner (the h1 is the name, set large); b: the display, and
-// the name in block letters over it.
-setupAscii(b ? "Hubert Jabłoński" : "", { display: b, cell: CELL, background: false });
+// The character drawing in the DOM, no banner (the h1 is the name, set large).
+setupAscii("", { cell: CELL, background: false });

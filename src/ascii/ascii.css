@@ -41,32 +41,9 @@ html.ascii:root, html.ascii:root[data-theme] {
 html.ascii body { background: transparent; font-family: var(--font-mono); }
 html.ascii *, html.ascii *::before, html.ascii *::after { border-radius: 0 !important; box-shadow: none !important; font-family: var(--font-mono); }
 
-/* The field behind the page, and faint scanlines over it. */
+/* The field behind the page (index.ts, where the page does not draw its own). */
 .ascii-bg { position: fixed; inset: 0; z-index: -1; margin: 0; font: 14px/1.2 "LabMono", monospace; color: var(--accent);
   opacity: 0.08; white-space: pre; overflow: hidden; pointer-events: none; user-select: none; }
-
-/* The GPU display (src/ascii/gl) where WebGL2 is there: the whole viewport as a character-cell
- * display, a fixed canvas over the page. The page is laid out underneath as usual, unseen (the canvas
- * is opaque and takes no pointer, so links, focus and selection are the DOM's), read into cells and
- * drawn by the GPU, one glyph per cell. The large viewport's height, so a phone's address bar coming
- * and going does not resize it. */
-/* The strips: the page's glyphs, drawn once, in a layer over the page the browser scrolls itself; the
- * overlay: what stays on screen (the header, a popup, a toast), clear elsewhere, fixed over them. */
-.ascii-strips { position: absolute; top: 0; left: 0; width: 100%; z-index: 2147482998; pointer-events: none; background: var(--bg); overflow: hidden; }
-.ascii-strip { position: absolute; left: 0; display: block; z-index: 1; }
-/* Over a drawing's place: what moves in it (packets, lit boxes), and the cursor's cell. */
-.ascii-fx { position: absolute; display: block; z-index: 2; }
-/* Under the strips, fixed: the quiet field, seen where the page has nothing. */
-.ascii-field { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: 0; }
-.ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100vh; height: 100lvh; display: block; pointer-events: none; }
-html.ascii-gl body { position: relative; }
-html.ascii-gl body::after { display: none; }
-html.ascii-gl .ascii-toast { z-index: 0; }
-/* The page's text is set on the display's cell (LabMono at --ascii-font, the size whose advance is one
- * cell wide, set by the display; lines 16px): each page's own stylesheet does that for its layout
- * (styles.css for the landing page); the drawn pres here are on the row already. */
-html.ascii body::after { content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
-  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0 0 0 / 0.2) 2px 3px); }
 
 /* Words as a terminal writes them. */
 html.ascii h1::before { content: "# "; color: var(--text-faint); }
@@ -104,7 +81,6 @@ html:not(.ascii) .ascii-dg-wrap { display: none; }
 /* The frame's layer over the drawing: the same cells, transparent but for the frame's own. */
 .ascii-dg-fx { position: absolute; inset: 0; width: auto; background: transparent; pointer-events: none; }
 .ascii-dg[hidden], .ascii-dg-fx[hidden] { display: none; }
-html.ascii-gl .ascii-dg-fx { display: none; }
 .ascii-dg-fx .z { color: #3a463e; }
 .ascii-dg .z { color: #3a463e; } .ascii-dg .z-t { color: var(--neutral); font-weight: 700; } .ascii-dg .z-s { color: var(--text-faint); }
 .ascii-dg .lbl, .ascii-dg-fx .lbl { color: var(--text-faint); }

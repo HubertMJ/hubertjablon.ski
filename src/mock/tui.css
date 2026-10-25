@@ -1,7 +1,7 @@
-/* Mock-ups a and b (src/mock): the page as a TUI on one exact character grid. One mono font at the
+/* Mock-up a (src/mock): the page as a TUI on one exact character grid. One mono font at the
  * size whose advance is 8 px (LabMono's advance is 1233/2048 em), 16 px lines; every width in ch,
  * every height and gap in lh, so everything lands on a cell. No glow, no scanlines, no decoration that
- * is not a character. The diagram, the popup and (in b) the display come from ascii.css. */
+ * is not a character. The diagram and the popup come from ascii.css. */
 
 @import "../ascii/ascii.css";
 
@@ -27,17 +27,17 @@ html.ascii:root, html.ascii:root[data-theme] { font-size: var(--cell); line-heig
 html.ascii body { margin: 0; font: 400 var(--cell)/16px "LabMono", ui-monospace, monospace; color: var(--text); background: var(--bg); overflow-wrap: anywhere;
   font-variant-ligatures: none; font-kerning: none; font-feature-settings: "liga" 0, "kern" 0; }
 html.ascii body::after { display: none; }
-/* A quiet field behind mock-up a: a tile of faint dots on the cell grid (static/field.svg), fixed,
- * the compositor's to scroll; b draws its own in the display. Body makes a stacking context so the
- * field lies over its background and under everything else. */
+/* A quiet field behind the page: a tile of faint dots on the cell grid (field.svg), fixed, the
+ * compositor's to scroll. Body makes a stacking context so the field lies over its background and
+ * under everything else. */
 html.ascii body { position: relative; z-index: 0; }
-html.ascii:not(.ascii-gl) body::before { content: ""; position: fixed; top: 0; left: 0; width: calc(100% + 256px); height: calc(100% + 256px); z-index: -1; pointer-events: none;
+html.ascii body::before { content: ""; position: fixed; top: 0; left: 0; width: calc(100% + 256px); height: calc(100% + 256px); z-index: -1; pointer-events: none;
   background: url("./field.svg") 0 0 / 256px 256px repeat; will-change: transform, opacity;
   /* A drift of a cell in forty seconds and a breath every forty, both the compositor's: no script, no paint. */
   animation: field-drift 1280s linear infinite, field-breathe 40s ease-in-out infinite alternate; }
 @keyframes field-drift { to { transform: translate(-256px, -256px); } }
 @keyframes field-breathe { from { opacity: 0.55; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { html.ascii:not(.ascii-gl) body::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html.ascii body::before { animation: none; } }
 /* Everything the same size, on the line (the h1 below is the one exception, sized in whole cells). */
 html.ascii :is(h2, h3, p, li, a, figcaption, .small, .btn, .eyebrow) { font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
 /* The landing page's decorations (ascii.css) are in the markup here, as text. */
@@ -71,8 +71,7 @@ html.ascii .site-header { position: sticky; top: 0; z-index: 10; background: var
 .eyebrow { color: var(--detect); text-transform: uppercase; margin-bottom: var(--row); }
 .eyebrow .deco { color: var(--text-faint); text-transform: none; }
 /* The name: large mono text, three cells tall (two on a phone), still on the grid: its advance is
- * three cells wide and its line three tall. Mock-up b spells it in block letters instead (ascii.css,
- * .ascii-said takes the h1 off screen for the sighted). */
+ * three cells wide and its line three tall. */
 html.ascii h1 { font-size: calc(var(--cell) * 3); line-height: 48px; font-weight: 700; letter-spacing: 0; color: var(--accent); margin-bottom: 16px; }
 html.ascii h1::before { content: none; }
 @media (max-width: 760px) { html.ascii h1 { font-size: calc(var(--cell) * 2); line-height: 32px; } }
@@ -119,11 +118,3 @@ html.ascii .btn::before, html.ascii .btn::after { content: none; }
 .site-footer { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); }
 .site-footer::before { content: ""; display: block; height: var(--row); margin-bottom: var(--row); background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat; }
 .site-footer__inner > * + * { margin-top: var(--row); }
-
-/* ---------- mock-up b: the display's own needs ---------- */
-html.ascii-gl :is(.ascii-banner) { margin-bottom: var(--row); }
-/* The display reads an element's background, not a pseudo-element's line: the header's line row is its
- * own padding there, so the header is opaque to its last row. */
-html.ascii-gl .site-footer::before, html.ascii-gl .site-header::after { display: none; }
-html.ascii-gl .site-header { padding-bottom: var(--row); }
-html.ascii-gl .site-footer { padding-top: calc(3 * var(--row)); }

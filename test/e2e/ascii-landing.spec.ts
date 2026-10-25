@@ -310,29 +310,39 @@ test("the page never scrolls or jumps by itself", async ({ page }) => {
   expect(await page.evaluate(() => scrollY)).toBe(z);
 });
 
-// The field behind the page moves while the page is still (a region with no text in it changes
-// between two looks two seconds apart), by the compositor alone, and stands still with reduced motion.
-test("the field moves when idle, with no script in it, and not under reduced motion", async ({ page }) => {
+// The field behind the page lives while the page is still: a region with no text in it changes
+// noticeably between two looks a second apart (dots drift, a wave sweeps), by the compositor alone,
+// and stands still under reduced motion (two looks a second apart the same, nothing animating).
+test("the field moves when idle, with no script in it, and not under reduced motion", async ({ page, context }) => {
   test.skip(test.info().project.name !== "desktop", "a wide viewport, for a region beside the words");
   await page.setViewportSize({ width: 1440, height: 900 });
   const clip = { x: 1200, y: 120, width: 200, height: 220 };
-  const look = async (): Promise<string> => (await page.screenshot({ clip })).toString("base64");
+  const lab = await context.newPage();
+  /** The share of the region's pixels that differ between two looks a second apart. */
+  const changed = async (): Promise<number> => {
+    const a = (await page.screenshot({ clip })).toString("base64");
+    await page.waitForTimeout(1000);
+    const b = (await page.screenshot({ clip })).toString("base64");
+    return lab.evaluate(async ([a, b]) => {
+      const px = async (s: string): Promise<Uint8ClampedArray> => { const img = new Image(); img.src = `data:image/png;base64,${s}`; await img.decode(); const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d")!; x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      const [p, q] = [await px(a), await px(b)];
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 24) n++;
+      return n / (p.length / 4);
+    }, [a, b]);
+  };
   await page.goto("/?ascii=1");
   await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
   await page.waitForTimeout(1500);
   expect(await page.locator(".hero .wrap").boundingBox().then((b) => b!.x + b!.width)).toBeLessThan(clip.x);
-  const a = await look();
-  await page.waitForTimeout(2200);
-  expect(await look(), "the field changed between two looks").not.toBe(a);
-  // CSS animations on the body's pseudo-elements, transform and opacity only.
-  expect(await page.evaluate(() => document.getAnimations().filter((x) => (x.effect as KeyframeEffect).target === document.body).map((x) => [(x.effect as KeyframeEffect).pseudoElement, (x as CSSAnimation).animationName, x.playState].join(" ")).sort())).toEqual(["::after field-breathe running", "::after field-far running", "::before field-breathe running", "::before field-near running"]);
+  expect(await changed(), "the field's pixels changed in a second").toBeGreaterThan(0.002);
+  // CSS animations on the body's pseudo-elements and the wave on the root's, transform and opacity only.
+  expect(await page.evaluate(() => document.getAnimations().filter((x) => [document.body, document.documentElement].includes((x.effect as KeyframeEffect).target as HTMLElement)).map((x) => [(x.effect as KeyframeEffect).pseudoElement, (x as CSSAnimation).animationName, x.playState].join(" ")).sort())).toEqual(["::after field-breathe running", "::after field-far running", "::before field-breathe running", "::before field-near running", "::before field-wave running"]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?ascii=1");
   await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
   await page.waitForTimeout(1500);
-  const c = await look();
-  await page.waitForTimeout(2200);
-  expect(await look(), "still under reduced motion").toBe(c);
+  expect(await changed(), "still under reduced motion").toBe(0);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 

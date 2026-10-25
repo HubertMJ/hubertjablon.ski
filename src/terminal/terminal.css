@@ -41,19 +41,27 @@ html.ascii .skip-link { left: calc(2 * var(--cw)); }
 html.ascii .wrap { width: calc(var(--cols) * var(--cw)); max-width: 100%; margin: 0 0 0 calc(var(--left) * var(--cw)); padding: 0; }
 
 /* ---------- the field behind the page ---------- */
-/* Two tiles of faint dots on the cell grid, fixed, the compositor's to scroll and to move: the near
- * one drifts down and right a cell every second and a half, the far one up and left at half that
- * pace, and each breathes on its own slow count. Transform and opacity only, on layers of their
- * own: no script, no paint, whatever the page does. Noticeable when looked at, quiet when read over;
- * the dots are a tenth as bright as the text, so the text keeps its contrast on them. */
+/* Three tiles of faint dots on the cell grid, fixed, the compositor's to scroll and to move, all of it
+ * transform and opacity on layers of their own: no script, no paint, whatever the page does. The
+ * near tile drifts down and right three cells a second and breathes on a slow count; the far one up
+ * and left at half the pace; and a soft band of denser, brighter dots (the wave, html::before, under
+ * the body) sweeps across the page every ten seconds, so the field is seen to live within a moment
+ * of looking at it, yet nothing in it is fast. The dots are a fifth as bright as the text at most,
+ * so the text keeps its contrast on them, and the wave's band is softened at both edges by a mask
+ * that moves with it. Under reduced motion all three stand still. */
 html.ascii body::before, html.ascii body::after { content: ""; position: fixed; top: -256px; left: -256px; width: calc(100% + 512px); height: calc(100% + 512px); z-index: -1; pointer-events: none;
   background: url("./field-dots.svg") 0 0 / 256px 256px repeat; will-change: transform, opacity; }
-html.ascii body::before { animation: field-near 48s linear infinite, field-breathe 9s ease-in-out infinite alternate; }
-html.ascii body::after { background-image: url("./field-shade.svg"); animation: field-far 96s linear infinite, field-breathe 13s ease-in-out -5s infinite alternate-reverse; }
+html.ascii body::before { animation: field-near 10s linear infinite, field-breathe 5s ease-in-out infinite alternate; }
+html.ascii body::after { background-image: url("./field-shade.svg"); animation: field-far 22s linear infinite, field-breathe 7s ease-in-out -3s infinite alternate-reverse; }
+html.ascii::before { content: ""; position: fixed; top: 0; left: 0; width: 60vw; height: 100%; z-index: -1; pointer-events: none;
+  background: url("./field-wave.svg") 0 0 / 256px 256px repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  transform: translateX(-60vw); will-change: transform; animation: field-wave 10s linear infinite; }
 @keyframes field-near { to { transform: translate(256px, 256px); } }
 @keyframes field-far { to { transform: translate(-256px, -256px); } }
-@keyframes field-breathe { from { opacity: 0.45; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { html.ascii body::before, html.ascii body::after { animation: none; } }
+@keyframes field-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes field-wave { from { transform: translateX(-60vw); } to { transform: translateX(100vw); } }
+@media (prefers-reduced-motion: reduce) { html.ascii body::before, html.ascii body::after, html.ascii::before { animation: none; } html.ascii::before { transform: translateX(20vw); } }
 
 /* ---------- the header: one row, two on a phone ---------- */
 html.ascii .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border: 0; backdrop-filter: none; }

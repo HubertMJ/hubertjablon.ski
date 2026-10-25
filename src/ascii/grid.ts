@@ -1,5 +1,5 @@
 // A grid of characters for the ASCII mode's drawings: boxes, dashed zones, routed lines, and an
-// overlay per frame (packets riding a route, a box flipping to double lines while its title decodes).
+// overlay of what is lit (a box in a state, a hot line, the focused box's fill).
 // It renders into a <pre> with DOM nodes only, one <span> per run of one class (Trusted Types: no
 // HTML strings).
 
@@ -184,21 +184,4 @@ export class Grid {
   }
 }
 
-const DOUBLE: Record<string, string> = { "┌": "╔", "┐": "╗", "└": "╚", "┘": "╝", "─": "═", "│": "║" };
 export const pick = (s: string): string => s[Math.floor(Math.random() * s.length)];
-
-/** A box reached or lit: for a few frames its frame doubles; `strong` (the incident opening) inverts
- * the whole box for the first frames instead. Its words are never touched: light changes a box's
- * colour and weight, not what it says. */
-export function boxFx(g: Grid, over: Over, b: GBox, n: number, strong = false): void {
-  const inv = strong && n > 4;
-  for (const [r, c] of b.cells) { const ch = g.get(r, c); over.set(r * g.w + c, [DOUBLE[ch] ?? ch, `${inv ? "inv" : "on"} ${b.k}`]); }
-  if (inv) for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) over.set(r * g.w + c, [null, `inv ${b.k}`]);
-}
-
-/** A packet: a bright dot at its head and a ▓▒░ trail behind it, shade only, on the line's cells. */
-export function packet(g: Grid, over: Over, cells: Cell[], pos: number, k: string): void {
-  for (let t = 1; t <= 3; t++) { const q = cells[pos - t]; if (q) over.set(q[0] * g.w + q[1], ["▓▒░"[t - 1], `hot ${k}`]); }
-  const at = cells[Math.min(pos, cells.length - 1)];
-  if (at) over.set(at[0] * g.w + at[1], ["●", `pk ${k}`]);
-}

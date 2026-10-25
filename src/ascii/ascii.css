@@ -78,8 +78,15 @@ html:not(.ascii) .ascii-dg-wrap { display: none; }
 .ascii-dg-wrap { position: relative; width: max-content; max-width: 100%; }
 .ascii-dg, .ascii-dg-fx { display: block; margin: 0; width: max-content; max-width: 100%; font: var(--fs, 10px)/1.17 "LabMono", monospace;
   font-variant-ligatures: none; font-kerning: none; white-space: pre; overflow: hidden; color: var(--text-faint); background: rgba(7 9 10 / 0.88); cursor: default; user-select: none; -webkit-user-select: none; }
-/* The frame's layer over the drawing: the same cells, transparent but for the frame's own. */
+/* The layers over the drawing: the same cells, transparent but for their own. What stays lit (the
+ * fx layer, rebuilt on a change); the packets (five cells each, spans the compositor steps along the
+ * line, transform and opacity only: no script while they move); a lit box's flash (a pre over its
+ * cells, faded by the compositor). A packet's cell is opaque, so the line passes under it. */
 .ascii-dg-fx { position: absolute; inset: 0; width: auto; background: transparent; pointer-events: none; }
+.ascii-dg-pk { overflow: hidden; }
+.ascii-pk { position: absolute; top: 0; left: 0; display: block; opacity: 0; background: var(--bg, #07090a); will-change: transform, opacity; }
+.ascii-dg-lit { inset: auto; width: max-content; opacity: 0; will-change: opacity; }
+.ascii-dg-lit.inv .on:not(.fill) { color: #07090a; font-weight: 700; }
 .ascii-dg[hidden], .ascii-dg-fx[hidden] { display: none; }
 .ascii-dg-fx .z { color: #3a463e; }
 .ascii-dg .z { color: #3a463e; } .ascii-dg .z-t { color: var(--neutral); font-weight: 700; } .ascii-dg .z-s { color: var(--text-faint); }
@@ -114,6 +121,20 @@ html:not(.ascii) .ascii-dg-wrap { display: none; }
 .ascii-dg :is(.hot, .ascii-dg-fx :is(.hot, .ascii-dg .pk, .ascii-dg-fx .pk, .ascii-dg .on, .ascii-dg-fx .on, .ascii-dg .focus):is(.b-work, .ascii-dg-fx .focus):is(.b-work, .ascii-dg .r-work), .ascii-dg-fx .r-work) { color: #f08bb4; }
 .ascii-dg .inv:is(.b-attack, .ascii-dg-fx .inv:is(.b-attack, .ascii-dg .b-incident), .ascii-dg-fx .b-incident) { background: var(--attack); } .ascii-dg .inv.b-detect, .ascii-dg-fx .inv.b-detect { background: var(--detect); }
 .ascii-dg .inv.b-entry, .ascii-dg-fx .inv.b-entry { background: var(--role-entry); } .ascii-dg .inv:is(.b-record, .ascii-dg-fx .inv:is(.b-record, .ascii-dg .b-respond), .ascii-dg-fx .b-respond) { background: var(--respond); }
+.ascii-dg-lit.inv .on:not(.fill):is(.b-attack, .b-incident) { background: var(--attack); } .ascii-dg-lit.inv .on:not(.fill).b-detect { background: var(--detect); }
+.ascii-dg-lit.inv .on:not(.fill).b-entry { background: var(--role-entry); } .ascii-dg-lit.inv .on:not(.fill):is(.b-record, .b-respond) { background: var(--respond); }
+
+/* Light on the drawing, in the role's full colour: a packet's cells, a hot line, the frame and fill of
+ * a lit or focused box (the layers over the drawing, and a flash's pre). */
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-entry, .r-entry) { color: var(--role-entry); }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-attack, .r-attack, .b-incident, .r-incident) { color: var(--attack); }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-detect, .r-detect) { color: var(--detect); }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-record, .r-record, .b-respond, .r-respond, .b-response, .r-response, .b-site, .r-site) { color: var(--respond); }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-neutral, .r-neutral, .b-plain, .r-plain, .b-path, .r-path) { color: var(--text); }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-project, .r-project) { color: var(--serious); }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-lab, .r-lab) { color: #c792ea; }
+.ascii-dg-fx :is(.pk, .hot, .on, .focus):is(.b-work, .r-work) { color: #f08bb4; }
+.ascii-dg-lit.inv .on:not(.fill) { color: #07090a; }
 
 /* The popup beside a box: the node's short words in a small frame, over the page, never in its flow. */
 .ascii-tip { position: fixed; z-index: 2147482000; margin: 0; padding: 0; font: 13px/1.17 "LabMono", monospace; white-space: pre;

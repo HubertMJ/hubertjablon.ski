@@ -13,7 +13,7 @@
 //
 // The same directory is copied into every repository that serves a page of the site.
 
-import { boxFx, packet, pick, type Over } from "./grid";
+import { pick, type Over } from "./grid";
 import { fromSvg, wrap, type Drawing } from "./svg";
 import { mountGrid } from "./tui";
 
@@ -106,10 +106,21 @@ function contentWidth(el: Element | null): number {
 }
 
 // ---------- the parts the mode adds, and how they are taken away ----------
-interface View { svg: SVGSVGElement; pre: HTMLPreElement; /** The frame's layer over the drawing, rebuilt each frame instead of the drawing. */ layer: HTMLPreElement; d: Drawing; dirty: boolean; onScreen: boolean; mo: MutationObserver; io: IntersectionObserver;
+interface View { svg: SVGSVGElement; pre: HTMLPreElement;
+  /** The layer over the drawing with what stays lit (a box in a state, the focused one, a hot line): rebuilt when that changes, not each tick. */
+  layer: HTMLPreElement;
+  /** The packets' layer: a packet is five cells, each a span the compositor moves along its line (Web Animations, transform and opacity only). */
+  pk: HTMLDivElement;
+  /** A lit box's flash, one pre per box over its cells, made when first needed, faded by the compositor. */
+  lit: Map<string, HTMLPreElement>;
+  /** The animations under way, to pause while the drawing is off screen or the tab hidden. */
+  anims: Set<Animation>;
+  d: Drawing; dirty: boolean; onScreen: boolean; mo: MutationObserver; io: IntersectionObserver;
   /** The drawing the pre holds: rendered once per drawing. */
   shown?: Drawing;
-  packets: { e: Drawing["edges"][number]; pos: number; step: number }[]; fx: Map<string, number>; wasLit: Map<Element, boolean>; wasState: Map<string, string>; t: number;
+  /** What the layer last showed, so it is rebuilt only on a change. */
+  litKey: string;
+  wasLit: Map<Element, boolean>; wasState: Map<string, string>; t: number;
   /** The box under the pointer, and the popup beside it (or beside the focused node). */
   hover: string | null; tip: HTMLPreElement; tipFor: string | null; tipT: number }
 
@@ -210,6 +221,10 @@ function mount(): void {
   watch = new MutationObserver(() => scan());
   watch.observe(document.body, { childList: true, subtree: true });
   timers.push(window.setInterval(() => { if (!document.hidden) for (const v of views) frame(v, still); }, still ? 500 : TICK_MS));
+  // Packets and flashes under way stop with the tab and go on when it is back.
+  const onVisible = (): void => { for (const v of views) run(v, !document.hidden && v.onScreen); };
+  document.addEventListener("visibilitychange", onVisible);
+  cleanups.push(() => document.removeEventListener("visibilitychange", onVisible));
   // A change of width lays the drawings out again; a change of height alone (a phone's address bar
   // coming and going as the page scrolls) changes nothing here.
   let width = innerWidth;
@@ -223,24 +238,38 @@ function unmount(): void {
   timers = [];
   watch?.disconnect();
   watch = null;
-  for (const v of views) { v.mo.disconnect(); v.io.disconnect(); v.pre.parentElement?.remove(); v.tip.remove(); v.svg.classList.remove("ascii-src"); }
+  for (const v of views) drop(v);
   views = [];
   added.forEach((el) => el.remove());
   added = [];
   cleanups.splice(0).forEach((f) => f());
 }
 
+/** A view's parts, taken away. */
+function drop(v: View): void {
+  v.mo.disconnect(); v.io.disconnect();
+  for (const a of v.anims) a.cancel();
+  v.anims.clear();
+  v.pre.parentElement?.remove(); v.tip.remove(); v.svg.classList.remove("ascii-src");
+}
+
+/** The animations of a drawing, paused or playing. */
+function run(v: View, on: boolean): void {
+  for (const a of v.anims) if (on) a.play(); else a.pause();
+}
+
 function scan(): void {
   views = views.filter((v) => {
     if (v.svg.isConnected) return true;
-    v.mo.disconnect(); v.io.disconnect(); v.pre.parentElement?.remove(); v.tip.remove();
+    drop(v);
     return false;
   });
   for (const svg of document.querySelectorAll<SVGSVGElement>("svg")) {
     if (views.some((v) => v.svg === svg) || !svg.querySelector("g[data-node]")) continue;
     const narrow = /narrow/.test(svg.getAttribute("class") ?? "");
-    // The drawing, rendered once per drawing, and over it the frame's layer (packets, a lit box's
-    // flicker and fill), the only part rebuilt each frame; both in a wrapper that sizes them alike.
+    // The drawing, rendered once per drawing; over it the layer of what stays lit, rebuilt when that
+    // changes; over that the packets' layer, whose cells the compositor moves; all in a wrapper that
+    // sizes them alike. A lit box's flash is a pre of its own in the wrapper, made when first needed.
     const wrap = document.createElement("div");
     wrap.className = "ascii-dg-wrap";
     const pre = document.createElement("pre");
@@ -249,7 +278,10 @@ function scan(): void {
     const layer = document.createElement("pre");
     layer.className = "ascii-dg-fx";
     layer.setAttribute("aria-hidden", "true");
-    wrap.append(pre, layer);
+    const pk = document.createElement("div");
+    pk.className = "ascii-dg-fx ascii-dg-pk";
+    pk.setAttribute("aria-hidden", "true");
+    wrap.append(pre, layer, pk);
     svg.after(wrap);
     svg.classList.add("ascii-src");
     const tip = document.createElement("pre");
@@ -258,8 +290,9 @@ function scan(): void {
     tip.hidden = true;
     // In a modal dialog (the vLLM mock-up's About drawer) the popup must sit in it: the dialog is above the page.
     (svg.closest("dialog") ?? document.body).append(tip);
-    const v: View = { svg, pre, layer, d: fromSvg(svg, columns(svg, narrow)), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
-      io: new IntersectionObserver((es) => { for (const e of es) v.onScreen = e.isIntersecting; }), packets: [], fx: new Map(), wasLit: new Map(), wasState: new Map(), t: 0,
+    const v: View = { svg, pre, layer, pk, lit: new Map(), anims: new Set(), d: fromSvg(svg, columns(svg, narrow)), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
+      // Off screen nothing is sent and what is under way waits; back on screen it goes on.
+      io: new IntersectionObserver((es) => { for (const e of es) { v.onScreen = e.isIntersecting; run(v, v.onScreen && !document.hidden); } }), litKey: "", wasLit: new Map(), wasState: new Map(), t: 0,
       hover: null, tip, tipFor: null, tipT: 0 };
     // Words and gauges change as a story plays: redraw the grid then (states are read every frame).
     v.mo.observe(svg, { subtree: true, characterData: true, childList: true, attributes: true, attributeFilter: ["data-on"] });
@@ -303,7 +336,6 @@ function columns(svg: SVGSVGElement, narrow: boolean): number {
   return Math.max(24, Math.min(max, Math.floor(contentWidth(el) / 8)));
 }
 
-const FX = 6;
 const TONE: Record<string, string> = { run: "r-attack", detect: "r-detect", record: "r-record", deliver: "r-entry", incident: "r-incident", respond: "r-respond" };
 const STATE_K: Record<string, string> = { run: "b-attack", detect: "b-detect", record: "b-record", deliver: "b-entry", incident: "b-incident", respond: "b-respond" };
 
@@ -311,7 +343,7 @@ function frame(v: View, still: boolean): void {
   // The drawing follows its SVG: shown when the SVG's own layout would show it (wide or phone).
   // (Rects, not its own display: a page may hide the variant by hiding its container.)
   const shown = v.svg.getClientRects().length > 0;
-  if (v.pre.hidden === shown) { v.pre.hidden = !shown; v.layer.hidden = !shown; }
+  if (v.pre.hidden === shown) { v.pre.hidden = !shown; v.layer.hidden = !shown; v.pk.hidden = !shown; }
   if (!shown) { if (!v.tip.hidden) v.tip.hidden = true; return; }
   // Off screen: no drawing, but keep its size right (the font arriving, a resize), so nothing jumps
   // when it scrolls in.
@@ -319,69 +351,146 @@ function frame(v: View, still: boolean): void {
   if (v.dirty) {
     v.d = fromSvg(v.svg, columns(v.svg, /narrow/.test(v.pre.className)));
     v.dirty = false;
-    // Packets on their way stay on it: the redrawn grid has the same edges (only words and gauges
-    // change as a story plays), so each rides on from where it was along its edge's new cells.
-    v.packets = v.packets.flatMap((p) => {
-      const e = v.d.edges.find((x) => x.el === p.e.el);
-      return e && p.pos < e.cells.length ? [{ ...p, e: { ...e, k: p.e.k } }] : [];
-    });
+    // The new grid has the same edges (only words and gauges change as a story plays): packets on
+    // their way ride on along the old cells, which lie where the new ones do; the flashes are
+    // made again for the new boxes.
+    for (const el of v.lit.values()) el.remove();
+    v.lit.clear();
   }
   const { g, edges, nodes } = v.d;
-  const over: Over = new Map();
   const focus = document.activeElement;
-  for (const b of g.boxes.values()) {
-    const el = nodes.get(b.id);
-    const st = el?.getAttribute("data-state") ?? "idle";
-    const lit = st !== "idle";
-    const k = lit ? STATE_K[st] ?? b.k : b.k;
-    if (lit && (v.wasState.get(b.id) ?? "idle") === "idle" && !still) v.fx.set(b.id, st === "incident" ? FX + 1 : FX);
-    v.wasState.set(b.id, st);
-    if (lit) for (const [r, c] of b.cells) over.set(r * g.w + c, [null, `on ${k}`]);
-    if (el && focus && (el === focus || el.contains(focus))) for (const [r, c] of b.cells) over.set(r * g.w + c, [null, `focus ${k}`]);
-  }
-  for (const e of edges) {
-    const lit = e.el?.getAttribute("data-lit") === "true";
-    if (lit) {
-      const k = TONE[e.el?.getAttribute("data-tone") ?? ""] ?? e.k;
-      for (const [r, c] of e.cells) over.set(r * g.w + c, [null, `hot ${k}`]);
-      // A packet the page's own story sends rides at twice the pace, to arrive with the SVG's dot.
-      if (!v.wasLit.get(e.el!) && !still) v.packets.push({ e: { ...e, k }, pos: 0, step: 2 });
-    }
-    if (e.el) v.wasLit.set(e.el, lit);
-  }
-  // Packets ride the edges on their own, so the drawing keeps moving between runs: each edge about
-  // once every 90 frames (6 s), at random, the pace the owner settled on in the mock-up.
-  if (!still) for (const e of edges) if (Math.random() < 1 / 90) v.packets.push({ e, pos: 0, step: 1 });
-  for (const [id, n] of v.fx) {
-    if (n <= 0) { v.fx.delete(id); continue; }
-    v.fx.set(id, n - 1);
-    const b = g.boxes.get(id);
-    if (b) boxFx(g, over, b, n, nodes.get(id)?.getAttribute("data-state") === "incident");
-  }
-  for (let i = v.packets.length - 1; i >= 0; i--) {
-    const p = v.packets[i];
-    packet(g, over, p.e.cells, p.pos, p.e.k);
-    // Every packet shows on its edge's last cell (the arrowhead) before it is gone, whatever its pace.
-    const last = p.e.cells.length - 1;
-    if (p.pos >= last) { v.packets.splice(i, 1); if (p.e.to && !v.fx.has(p.e.to)) v.fx.set(p.e.to, FX); }
-    else p.pos = Math.min(p.pos + p.step, last);
-  }
-  // The inside of a lit or focused box fills in with faint dots, so the lit node is the denser one.
+  // What stays lit: a box in a state (the lab's story), the focused box, a hot line; its frame and a
+  // fill of faint dots, so the lit node is the denser one. Its words are never touched. Rebuilt only
+  // when it changes.
+  const lit: [string, string, boolean][] = [];
   for (const b of g.boxes.values()) {
     const el = nodes.get(b.id);
     const st = el?.getAttribute("data-state") ?? "idle";
     const focused = !!(el && focus && (el === focus || el.contains(focus)));
-    if (st === "idle" && !focused) continue;
-    const k = st !== "idle" ? STATE_K[st] ?? b.k : b.k;
-    for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, ["·", `fill ${focused ? "focus" : "on"} ${k}`]);
+    // A box just lit flashes: its frame doubles (inverted for the incident opening) and fades.
+    if (st !== "idle" && (v.wasState.get(b.id) ?? "idle") === "idle" && !still) flash(v, b.id, st === "incident");
+    v.wasState.set(b.id, st);
+    if (st !== "idle" || focused) lit.push([b.id, st !== "idle" ? STATE_K[st] ?? b.k : b.k, focused]);
   }
-  // The drawing is rendered once per drawing; each frame only its layer is, with the frame's cells.
+  const hot: [number, string][] = [];
+  edges.forEach((e, i) => {
+    const on = e.el?.getAttribute("data-lit") === "true";
+    if (on) {
+      const k = TONE[e.el?.getAttribute("data-tone") ?? ""] ?? e.k;
+      hot.push([i, k]);
+      // A packet the page's own story sends rides at twice the pace, to arrive with the SVG's dot.
+      if (!v.wasLit.get(e.el!) && !still) send(v, e, k, 2);
+    }
+    if (e.el) v.wasLit.set(e.el, on);
+  });
+  const key = `${v.shown === v.d ? "" : "new"}|${lit.map((x) => x.join(":")).join(",")}|${hot.map((x) => x.join(":")).join(",")}`;
+  if (key !== v.litKey) {
+    v.litKey = key;
+    const over: Over = new Map();
+    for (const [i, k] of hot) for (const [r, c] of edges[i].cells) over.set(r * g.w + c, [null, `hot ${k}`]);
+    for (const [id, k, focused] of lit) {
+      const b = g.boxes.get(id)!;
+      const cls = focused ? "focus" : "on";
+      for (const [r, c] of b.cells) over.set(r * g.w + c, [null, `${cls} ${k}`]);
+      for (let r = b.r + 1; r < b.r + b.h - 1; r++) for (let c = b.c + 1; c < b.c + b.w - 1; c++) if (g.get(r, c) === " " && !over.has(r * g.w + c)) over.set(r * g.w + c, ["·", `fill ${cls} ${k}`]);
+    }
+    g.renderOver(v.layer, over);
+  }
+  // Packets ride the edges on their own, so the drawing keeps moving between runs: each edge about
+  // once every 90 ticks (6 s), at random, the pace the owner settled on in the mock-up.
+  if (!still) for (const e of edges) if (Math.random() < 1 / 90) send(v, e, e.k, 1);
+  // The drawing is rendered once per drawing.
   if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
-  g.renderOver(v.layer, over);
   // Sized to the column it sits in: as large as 14px allows, never wider than its container.
   fit(v.pre, g.w, 14, v.pre.parentElement ?? v.pre);
   popup(v, focus, still);
   v.t++;
+}
+
+/** The cell's size in the drawing, in px, from the drawing itself. */
+function cellOf(v: View): [number, number] {
+  const r = v.pre.getBoundingClientRect();
+  return [r.width / v.d.g.w, r.height / v.d.g.rows];
+}
+
+/** A packet, B's light built A's way: a bright dot at its head and a trail of shade behind it, ●▓▒░·,
+ * each cell a span the compositor steps along the line's cells, a cell a tick (`step` cells for a
+ * story's packet), brightness and density falling off behind the head. Shade only, on the line's
+ * cells: the words of a box are never under it. At the arrowhead the box it reaches flashes. */
+const TRAIL = ["●", "▓", "▒", "░", "·"];
+const TRAIL_OPACITY = [1, 0.85, 0.65, 0.45, 0.3];
+function send(v: View, e: Drawing["edges"][number], k: string, step: number): void {
+  const cells = e.cells;
+  const n = cells.length;
+  if (n < 2 || typeof v.pk.animate !== "function") return;
+  const [cw, rh] = cellOf(v);
+  const ms = TICK_MS / step;
+  const at = (i: number): string => `translate(${(cells[i][1] * cw).toFixed(2)}px, ${(cells[i][0] * rh).toFixed(2)}px)`;
+  const spans: HTMLSpanElement[] = [];
+  const anims: Animation[] = [];
+  TRAIL.forEach((ch, t) => {
+    const s = document.createElement("span");
+    s.className = `ascii-pk ${t ? "hot" : "pk"} ${k}`;
+    s.textContent = ch;
+    v.pk.append(s);
+    spans.push(s);
+    // Cell t behind the head at every tick: hidden before it enters the line, gone past its end.
+    const steps = n + t;
+    const frames: Keyframe[] = [];
+    for (let i = 0; i < steps; i++) {
+      const p = i - t;
+      frames.push({ transform: at(Math.max(0, Math.min(n - 1, p))), opacity: p < 0 ? 0 : TRAIL_OPACITY[t], offset: i / steps, easing: "steps(1, end)" });
+    }
+    frames.push({ ...frames[frames.length - 1], offset: 1 });
+    const a = s.animate(frames, { duration: steps * ms, fill: "none" });
+    anims.push(a);
+    v.anims.add(a);
+    if (!v.onScreen || document.hidden) a.pause();
+  });
+  const done = (a: Animation): Promise<unknown> => a.finished.then(() => true, () => false);
+  // The head's last cell is the arrowhead: the box it points at lights.
+  void done(anims[0]).then((ok) => { if (ok && e.to) flash(v, e.to, false); });
+  void done(anims[anims.length - 1]).then(() => { for (const a of anims) v.anims.delete(a); for (const s of spans) s.remove(); });
+}
+
+/** A box reached or lit: for half a second its frame doubles (╔═╗) in its full colour and its inside
+ * fills with faint dots, fading out in steps; `strong` (the incident opening) inverts the frame. One
+ * pre per box, over its cells, made once; its words are not in it, so they show through untouched. */
+const DOUBLE: Record<string, string> = { "┌": "╔", "┐": "╗", "└": "╚", "┘": "╝", "─": "═", "│": "║" };
+function flash(v: View, id: string, strong: boolean): void {
+  const { g } = v.d;
+  const b = g.boxes.get(id);
+  if (!b || typeof v.pk.animate !== "function") return;
+  let el = v.lit.get(id);
+  if (!el) {
+    el = document.createElement("pre");
+    el.className = "ascii-dg-fx ascii-dg-lit";
+    el.setAttribute("aria-hidden", "true");
+    const [cw, rh] = cellOf(v);
+    el.style.setProperty("left", `${(b.c * cw).toFixed(2)}px`);
+    el.style.setProperty("top", `${(b.r * rh).toFixed(2)}px`);
+    const frag = document.createDocumentFragment();
+    const span = (cls: string, s: string): void => { const x = document.createElement("span"); x.className = cls; x.textContent = s; frag.append(x); };
+    const edge = (r: number): string => { let s = ""; for (let c = b.c; c < b.c + b.w; c++) s += DOUBLE[g.get(r, c)] ?? g.get(r, c); return s; };
+    span(`on ${b.k}`, `${edge(b.r)}\n`);
+    for (let r = b.r + 1; r < b.r + b.h - 1; r++) {
+      let fill = "";
+      for (let c = b.c + 1; c < b.c + b.w - 1; c++) fill += g.get(r, c) === " " ? "·" : " ";
+      span(`on ${b.k}`, DOUBLE[g.get(r, b.c)] ?? g.get(r, b.c));
+      span(`fill on ${b.k}`, fill);
+      span(`on ${b.k}`, `${DOUBLE[g.get(r, b.c + b.w - 1)] ?? g.get(r, b.c + b.w - 1)}\n`);
+    }
+    span(`on ${b.k}`, edge(b.r + b.h - 1));
+    el.replaceChildren(frag);
+    v.pre.parentElement?.append(el);
+    v.lit.set(id, el);
+  }
+  el.classList.toggle("inv", strong);
+  for (const a of el.getAnimations()) { a.cancel(); v.anims.delete(a); }
+  const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TICK_MS * 7, easing: "steps(7, end)", fill: "none" });
+  v.anims.add(a);
+  if (!v.onScreen || document.hidden) a.pause();
+  void a.finished.then(() => v.anims.delete(a), () => undefined);
 }
 
 const TIP_W = 36;

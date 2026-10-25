@@ -150,7 +150,7 @@ for (const mock of ["a"] as const) {
     }
     // The layers over the drawing (what stays lit, the packets, a flash) carry shade, the dot and
     // frames only, never a letter.
-    expect(await page.locator(".ascii-dg-fx:not([hidden])").evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/[\s░▒▓●·╔╗╚╝═║┌┐└┘─│┼├┤┬┴]/g, "")).join(""))).toBe("");
+    expect(await page.locator(".ascii-dg-fx:not([hidden])").evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/[\s░▒▓█●•·╔╗╚╝═║┌┐└┘─│┼├┤┬┴]/g, "")).join(""))).toBe("");
     // The popup, for every node that can take focus: on screen and clear of the header.
     const header = await page.locator(".site-header").boundingBox();
     const nodes = await page.locator("svg.entry-map:visible [data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")!));

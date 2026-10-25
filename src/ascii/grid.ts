@@ -184,4 +184,5 @@ export class Grid {
   }
 }
 
-export const pick = (s: string): string => s[Math.floor(Math.random() * s.length)];
+/** One of `s` (a string's characters, an array's items) at random. */
+export const pick = <T>(s: ArrayLike<T>): T => s[Math.floor(Math.random() * s.length)];

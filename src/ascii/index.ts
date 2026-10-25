@@ -121,6 +121,10 @@ interface View { svg: SVGSVGElement; pre: HTMLPreElement;
   /** What the layer last showed, so it is rebuilt only on a change. */
   litKey: string;
   wasLit: Map<Element, boolean>; wasState: Map<string, string>; t: number;
+  /** When the next journey of the drawing's own sets out (performance.now() ms). */
+  next: number;
+  /** Under reduced motion: the one route that stays lit instead, its edges' indices and its boxes. */
+  route: { edges: number[]; boxes: string[] } | null;
   /** The box under the pointer, and the popup beside it (or beside the focused node). */
   hover: string | null; tip: HTMLPreElement; tipFor: string | null; tipT: number }
 
@@ -293,7 +297,7 @@ function scan(): void {
     const v: View = { svg, pre, layer, pk, lit: new Map(), anims: new Set(), d: fromSvg(svg, columns(svg, narrow)), dirty: false, onScreen: true, mo: new MutationObserver(() => { v.dirty = true; }),
       // Off screen nothing is sent and what is under way waits; back on screen it goes on.
       io: new IntersectionObserver((es) => { for (const e of es) { v.onScreen = e.isIntersecting; run(v, v.onScreen && !document.hidden); } }), litKey: "", wasLit: new Map(), wasState: new Map(), t: 0,
-      hover: null, tip, tipFor: null, tipT: 0 };
+      next: 0, route: null, hover: null, tip, tipFor: null, tipT: 0 };
     // Words and gauges change as a story plays: redraw the grid then (states are read every frame).
     v.mo.observe(svg, { subtree: true, characterData: true, childList: true, attributes: true, attributeFilter: ["data-on"] });
     v.io.observe(pre);
@@ -356,9 +360,13 @@ function frame(v: View, still: boolean): void {
     // made again for the new boxes.
     for (const el of v.lit.values()) el.remove();
     v.lit.clear();
+    v.route = null;
   }
   const { g, edges, nodes } = v.d;
   const focus = document.activeElement;
+  // Under reduced motion nothing rides: one whole route stays lit instead, the way to the page the
+  // visitor is on (or the longest there is), its lines hot and its boxes on.
+  if (still && !v.route) v.route = routeTo(v.d, [...nodes].find(([, el]) => el.getAttribute("aria-current") === "page")?.[0] ?? null);
   // What stays lit: a box in a state (the lab's story), the focused box, a hot line; its frame and a
   // fill of faint dots, so the lit node is the denser one. Its words are never touched. Rebuilt only
   // when it changes.
@@ -370,12 +378,13 @@ function frame(v: View, still: boolean): void {
     // A box just lit flashes: its frame doubles (inverted for the incident opening) and fades.
     if (st !== "idle" && (v.wasState.get(b.id) ?? "idle") === "idle" && !still) flash(v, b.id, st === "incident");
     v.wasState.set(b.id, st);
-    if (st !== "idle" || focused) lit.push([b.id, st !== "idle" ? STATE_K[st] ?? b.k : b.k, focused]);
+    if (st !== "idle" || focused || v.route?.boxes.includes(b.id)) lit.push([b.id, st !== "idle" ? STATE_K[st] ?? b.k : b.k, focused]);
   }
   const hot: [number, string][] = [];
   edges.forEach((e, i) => {
     const on = e.el?.getAttribute("data-lit") === "true";
-    if (on) {
+    if (v.route?.edges.includes(i)) hot.push([i, e.k]);
+    else if (on) {
       const k = TONE[e.el?.getAttribute("data-tone") ?? ""] ?? e.k;
       hot.push([i, k]);
       // A packet the page's own story sends rides at twice the pace, to arrive with the SVG's dot.
@@ -396,13 +405,18 @@ function frame(v: View, still: boolean): void {
     }
     g.renderOver(v.layer, over);
   }
-  // Packets ride the edges on their own, so the drawing keeps moving between runs: each edge about
-  // once every 90 ticks (6 s), at random, the pace the owner settled on in the mock-up.
-  if (!still) for (const e of edges) if (Math.random() < 1 / 90) send(v, e, e.k, 1);
   // The drawing is rendered once per drawing.
   if (v.shown !== v.d) { g.render(v.pre); v.shown = v.d; }
   // Sized to the column it sits in: as large as 14px allows, never wider than its container.
   fit(v.pre, g.w, 14, v.pre.parentElement ?? v.pre);
+  // The drawing's own traffic, so it keeps moving between runs: a journey from an entry to a
+  // destination, the next setting out when the last is two thirds of the way (a little later, at
+  // random), the first the moment the drawing is on screen (rendered and sized, above, so its cells
+  // are where the packets go): one is always under way.
+  if (!still && v.onScreen) {
+    const now = performance.now();
+    if (now >= v.next) v.next = now + journey(v) * 0.66 + Math.random() * 900;
+  }
   popup(v, focus, still);
   v.t++;
 }
@@ -413,16 +427,61 @@ function cellOf(v: View): [number, number] {
   return [r.width / v.d.g.w, r.height / v.d.g.rows];
 }
 
-/** A packet, B's light built A's way: a bright dot at its head and a trail of shade behind it, ●▓▒░·,
- * each cell a span the compositor steps along the line's cells, a cell a tick (`step` cells for a
- * story's packet), brightness and density falling off behind the head. Shade only, on the line's
- * cells: the words of a box are never under it. At the arrowhead the box it reaches flashes. */
-const TRAIL = ["●", "▓", "▒", "░", "·"];
-const TRAIL_OPACITY = [1, 0.85, 0.65, 0.45, 0.3];
-function send(v: View, e: Drawing["edges"][number], k: string, step: number): void {
+/** A way through the drawing: from a box nothing points at (an entry), along one outgoing line after
+ * another, to a box with no way on (a destination); at a fork, the branch asked for (`to`) if it
+ * leads there, else one at random. The route's edges by index, and every box on it. Null when the
+ * drawing has no lines. */
+export function routeTo(d: Drawing, to: string | null): { edges: number[]; boxes: string[] } | null {
+  const { edges } = d;
+  if (!edges.length) return null;
+  const inbound = new Set(edges.map((e) => e.to));
+  const entries = [...new Set(edges.map((e) => e.from).filter((f): f is string => !!f && !inbound.has(f)))];
+  const start = entries.length ? pick(entries) : edges[0].from;
+  // Which boxes lead on to `to`: the lines walked backwards from it.
+  const leads = new Set<string>();
+  if (to) {
+    const queue = [to];
+    while (queue.length) { const b = queue.pop()!; for (const e of edges) if (e.to === b && e.from && !leads.has(e.from)) { leads.add(e.from); queue.push(e.from); } }
+  }
+  const route = { edges: [] as number[], boxes: start ? [start] : [] };
+  let at = start;
+  for (let hop = 0; at && hop < 12; hop++) {
+    const out = edges.map((e, i) => [e, i] as const).filter(([e]) => e.from === at && e.to && !route.boxes.includes(e.to));
+    if (!out.length) break;
+    const on = out.filter(([e]) => e.to === to || leads.has(e.to!));
+    const [e, i] = pick(on.length ? on : out);
+    route.edges.push(i);
+    route.boxes.push(e.to!);
+    at = e.to;
+  }
+  return route.edges.length ? route : null;
+}
+
+/** One journey of the drawing's own: a packet from an entry to a destination chosen at random, in the
+ * destination's colour the whole way, each box on the way lit as it is reached. Returns how long it
+ * takes, in ms. */
+function journey(v: View): number {
+  const route = routeTo(v.d, null);
+  if (!route) return 0;
+  const { edges, g } = v.d;
+  const last = g.boxes.get(route.boxes[route.boxes.length - 1]);
+  const k = last ? `r-${last.k.slice(2)}` : edges[route.edges[0]].k;
+  let at = 0;
+  for (const i of route.edges) at += send(v, edges[i], k, 1, at);
+  return at;
+}
+
+/** A packet, B's light built A's way: a cluster of shade, █▓▒░ with a trail of dots behind it, each cell
+ * a span the compositor steps along the line's cells, a cell a tick (`step` cells for a story's
+ * packet), brightness and density falling off behind the head, in the route's full colour. Shade
+ * only, on the line's cells: the words of a box are never under it. At the arrowhead the box it
+ * reaches flashes. `delay` ms before it sets out; returns how long it rides, in ms. */
+const TRAIL = ["█", "▓", "▒", "░", "•", "·"];
+const TRAIL_OPACITY = [1, 0.95, 0.8, 0.65, 0.5, 0.35];
+function send(v: View, e: Drawing["edges"][number], k: string, step: number, delay = 0): number {
   const cells = e.cells;
   const n = cells.length;
-  if (n < 2 || typeof v.pk.animate !== "function") return;
+  if (n < 2 || typeof v.pk.animate !== "function") return 0;
   const [cw, rh] = cellOf(v);
   const ms = TICK_MS / step;
   const at = (i: number): string => `translate(${(cells[i][1] * cw).toFixed(2)}px, ${(cells[i][0] * rh).toFixed(2)}px)`;
@@ -435,27 +494,31 @@ function send(v: View, e: Drawing["edges"][number], k: string, step: number): vo
     v.pk.append(s);
     spans.push(s);
     // Cell t behind the head at every tick: hidden before it enters the line, gone past its end.
+    // Before it sets out (the delay) and after it arrives the animation itself holds the cell hidden
+    // (fill both, a hidden keyframe at each end), so its rest is never a matter of style.
     const steps = n + t;
-    const frames: Keyframe[] = [];
+    const frames: Keyframe[] = [{ transform: at(0), opacity: 0, offset: 0 }];
     for (let i = 0; i < steps; i++) {
       const p = i - t;
       frames.push({ transform: at(Math.max(0, Math.min(n - 1, p))), opacity: p < 0 ? 0 : TRAIL_OPACITY[t], offset: i / steps, easing: "steps(1, end)" });
     }
-    frames.push({ ...frames[frames.length - 1], offset: 1 });
-    const a = s.animate(frames, { duration: steps * ms, fill: "none" });
+    frames.push({ ...frames[frames.length - 1], offset: 1 }, { transform: at(n - 1), opacity: 0, offset: 1 });
+    const a = s.animate(frames, { duration: steps * ms, delay, fill: "both" });
     anims.push(a);
     v.anims.add(a);
     if (!v.onScreen || document.hidden) a.pause();
   });
   const done = (a: Animation): Promise<unknown> => a.finished.then(() => true, () => false);
-  // The head's last cell is the arrowhead: the box it points at lights.
+  // The head's last cell is the arrowhead: the box it points at lights. Each cell goes as it arrives.
   void done(anims[0]).then((ok) => { if (ok && e.to) flash(v, e.to, false); });
-  void done(anims[anims.length - 1]).then(() => { for (const a of anims) v.anims.delete(a); for (const s of spans) s.remove(); });
+  anims.forEach((a, i) => { void done(a).then(() => { v.anims.delete(a); spans[i].remove(); }); });
+  return n * ms;
 }
 
-/** A box reached or lit: for half a second its frame doubles (╔═╗) in its full colour and its inside
- * fills with faint dots, fading out in steps; `strong` (the incident opening) inverts the frame. One
- * pre per box, over its cells, made once; its words are not in it, so they show through untouched. */
+/** A box reached or lit: for a second and a half its frame doubles (╔═╗) in its full colour and its
+ * inside fills with faint dots, fading out in steps; `strong` (the incident opening) inverts the
+ * frame. One pre per box, over its cells, made once; its words are not in it, so they show through
+ * untouched. */
 const DOUBLE: Record<string, string> = { "┌": "╔", "┐": "╗", "└": "╚", "┘": "╝", "─": "═", "│": "║" };
 function flash(v: View, id: string, strong: boolean): void {
   const { g } = v.d;
@@ -487,7 +550,8 @@ function flash(v: View, id: string, strong: boolean): void {
   }
   el.classList.toggle("inv", strong);
   for (const a of el.getAnimations()) { a.cancel(); v.anims.delete(a); }
-  const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TICK_MS * 7, easing: "steps(7, end)", fill: "none" });
+  // Full for a moment, then down in steps: lit, not blinked.
+  const a = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: TICK_MS * 22, easing: "steps(8, end)", fill: "none" });
   v.anims.add(a);
   if (!v.onScreen || document.hidden) a.pause();
   void a.finished.then(() => v.anims.delete(a), () => undefined);

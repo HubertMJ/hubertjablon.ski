@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Grid, walk } from "../../src/ascii/grid";
 import { fromSvg, wrap } from "../../src/ascii/svg";
-import { bigText } from "../../src/ascii";
+import { bigText, routeTo } from "../../src/ascii";
 
 const rows = (g: Grid): string[] => {
   const pre = document.createElement("pre");
@@ -90,6 +90,7 @@ describe("ASCII mode: reading an SVG diagram", () => {
   it("one line per edge (not its glow), trimmed at both boxes, ending in an arrow into the target", () => {
     const { g, edges } = fromSvg(two, 80);
     expect(edges).toHaveLength(1);
+    expect(edges[0].from).toBe("a");
     expect(edges[0].to).toBe("b");
     expect(edges[0].k).toBe("r-detect");
     const [r, c] = edges[0].cells[edges[0].cells.length - 1];
@@ -99,5 +100,29 @@ describe("ASCII mode: reading an SVG diagram", () => {
 
   it("never wider than asked", () => {
     expect(fromSvg(two, 30).g.w).toBeLessThanOrEqual(32);
+  });
+
+  // A route: from the box nothing points at, line after line, to a box with no way on; at a fork the
+  // branch that leads to the box asked for, so the route under reduced motion is the way to the page.
+  it("finds a route from an entry to a destination, through the fork asked for", () => {
+    const fork = svg(`
+      <g class="ld-node" data-node="in"><rect x="0" y="40" width="80" height="40"/><text>In</text></g>
+      <g class="ld-node" data-node="mid"><rect x="140" y="40" width="80" height="40"/><text>Mid</text></g>
+      <g class="ld-node ld-role--detect" data-node="x"><rect x="300" y="0" width="80" height="40"/><text>X</text></g>
+      <g class="ld-node ld-role--record" data-node="y"><rect x="300" y="80" width="80" height="40"/><text>Y</text></g>
+      <path class="ld-line" d="M80,60 L140,60"/>
+      <path class="ld-line" d="M220,60 L260,60 L260,20 L300,20"/>
+      <path class="ld-line" d="M220,60 L260,60 L260,100 L300,100"/>`);
+    const d = fromSvg(fork, 80);
+    expect(d.edges.map((e) => `${e.from}>${e.to}`)).toEqual(["in>mid", "mid>x", "mid>y"]);
+    for (const to of ["x", "y"]) {
+      const r = routeTo(d, to);
+      expect(r?.boxes).toEqual(["in", "mid", to]);
+      expect(r?.edges.map((i) => d.edges[i].to)).toEqual(["mid", to]);
+    }
+    const any = routeTo(d, null);
+    expect(any?.boxes.slice(0, 2)).toEqual(["in", "mid"]);
+    expect(["x", "y"]).toContain(any?.boxes[2]);
+    expect(routeTo({ ...d, edges: [] }, null)).toBeNull();
   });
 });

@@ -228,7 +228,7 @@ test("packets ride the lines and boxes flash, the words stay, and the motion pau
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll(".ascii-pk.pk")].some((e) => parseFloat(getComputedStyle(e).opacity) > 0.5)), { timeout: 8000 }).toBe(true);
   await expect.poll(() => page.locator(".ascii-dg-lit").count(), { timeout: 12000 }).toBeGreaterThan(0);
   // The packets' layer carries shade and the dot only; a flash carries frame and fill, never a letter.
-  expect(await page.locator(".ascii-dg-pk:not([hidden])").first().evaluate((el) => (el.textContent ?? "").replace(/[●▓▒░·\s]/g, ""))).toBe("");
+  expect(await page.locator(".ascii-dg-pk:not([hidden])").first().evaluate((el) => (el.textContent ?? "").replace(/[█▓▒░•·\s]/g, ""))).toBe("");
   expect(await page.locator(".ascii-dg-lit").first().evaluate((el) => (el.textContent ?? "").replace(/[\s·╔╗╚╝═║]/g, ""))).toBe("");
   // Letters and digits in the drawing, by position, read five times half a second apart: the same.
   const letters = (): Promise<string> => dg.evaluate((pre) => (pre.textContent ?? "").replace(/[^\p{L}\p{N}\n]/gu, " "));
@@ -237,7 +237,8 @@ test("packets ride the lines and boxes flash, the words stay, and the motion pau
   for (let i = 0; i < 5; i++) { await page.waitForTimeout(500); expect(await letters(), `sample ${i}`).toBe(first); }
   // The compositor moves them: a packet's animation is transform and opacity, nothing else.
   expect(await page.evaluate(() => [...document.querySelectorAll(".ascii-pk")].flatMap((e) => e.getAnimations()).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)))).filter((p, i, all) => all.indexOf(p) === i).sort())).toEqual(["opacity", "transform"]);
-  const states = () => page.evaluate(() => [...new Set([...document.querySelectorAll(".ascii-dg-wrap")].flatMap((w) => [...w.querySelectorAll("*")].flatMap((e) => e.getAnimations())).map((a) => a.playState))].sort());
+  // (A cell that has arrived is finished until its span goes, a frame later: neither running nor paused.)
+  const states = () => page.evaluate(() => [...new Set([...document.querySelectorAll(".ascii-dg-wrap")].flatMap((w) => [...w.querySelectorAll("*")].flatMap((e) => e.getAnimations())).map((a) => a.playState).filter((s) => s !== "finished"))].sort());
   expect(await states()).toEqual(["running"]);
   // Hidden tab: everything pauses; shown again: it runs.
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
@@ -251,6 +252,42 @@ test("packets ride the lines and boxes flash, the words stay, and the motion pau
   const n = await page.locator(".ascii-pk").count();
   await page.waitForTimeout(1500);
   expect(await page.locator(".ascii-pk").count()).toBe(n);
+});
+
+// The drawing's own traffic is a journey: from the Visitor, box after box, to a destination, each box
+// lit as it is reached (four flashes on the way to any of them), the packet in the destination's
+// colour the whole way.
+test("a journey rides from the visitor to a destination, lighting every box on its way", async ({ page }) => {
+  await page.goto("/?ascii=1");
+  const dg = page.locator("pre.ascii-dg:not([hidden])");
+  await expect(dg).toContainText("Visitor");
+  await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect.poll(() => page.locator(".ascii-dg-lit").count(), { timeout: 8000 }).toBeGreaterThanOrEqual(4);
+  const lit = await page.locator(".ascii-dg-lit").evaluateAll((els) => els.map((e) => e.querySelector(".on")?.className ?? ""));
+  expect(lit.filter((c) => /b-path/.test(c)).length, "the boxes on the way lit").toBeGreaterThanOrEqual(3);
+  expect(lit.some((c) => /b-(site|lab|work|project)/.test(c)), "a destination lit").toBe(true);
+  // One journey's cells share one colour: the destination's.
+  const colours = await page.evaluate(() => [...new Set([...document.querySelectorAll(".ascii-pk")].filter((e) => parseFloat(getComputedStyle(e).opacity) > 0).map((e) => getComputedStyle(e).color))]);
+  expect(colours.length).toBeGreaterThan(0);
+  expect(colours.length).toBeLessThanOrEqual(2);
+});
+
+// Under reduced motion nothing rides: the way to this page stays lit instead, its lines hot and its
+// boxes on, and nothing in the drawing animates.
+test("under reduced motion no packet rides and the route to this page stays lit", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?ascii=1");
+  const dg = page.locator("pre.ascii-dg:not([hidden])");
+  await expect(dg).toContainText("Visitor");
+  await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(2500);
+  expect(await page.locator(".ascii-pk").count()).toBe(0);
+  expect(await page.locator(".ascii-dg-lit").count()).toBe(0);
+  const layer = page.locator(".ascii-dg-wrap:has(pre.ascii-dg:not([hidden])) .ascii-dg-fx:not(.ascii-dg-pk)");
+  expect(await layer.locator(".hot").count(), "hot line cells").toBeGreaterThan(10);
+  expect(await layer.locator(".on.b-site:not(.fill)").count(), "this site's frame on").toBeGreaterThan(10);
+  expect(await layer.locator(".on.b-path:not(.fill)").count(), "the boxes on the way on").toBeGreaterThan(30);
+  expect(await page.evaluate(() => [...document.querySelectorAll(".ascii-dg-wrap *")].flatMap((e) => e.getAnimations()).length)).toBe(0);
 });
 
 // The page never scrolls by itself: not on arrival, not while the drawing moves, not with a fragment.

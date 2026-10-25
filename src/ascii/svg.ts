@@ -6,7 +6,8 @@
 
 import { Grid, walk, type Cell, type Step } from "./grid";
 
-export interface Edge { el: Element | null; cells: Cell[]; to: string | null; k: string }
+/** A line: its cells in order, the box it leaves (`from`) and the one it points at (`to`), and its colour class. */
+export interface Edge { el: Element | null; cells: Cell[]; from: string | null; to: string | null; k: string }
 export interface Drawing { g: Grid; edges: Edge[]; nodes: Map<string, Element> }
 
 const num = (v: string | null): number => (v ? parseFloat(v) || 0 : 0);
@@ -158,10 +159,11 @@ export function fromSvg(svg: SVGSVGElement, maxCols: number): Drawing {
     while (cells.length && boxAt(cells[cells.length - 1][0], cells[cells.length - 1][1])) cells.pop();
     while (cells.length && boxAt(cells[0][0], cells[0][1])) cells.shift();
     if (!cells.length) continue;
-    const end = cells[cells.length - 1];
+    const end = cells[cells.length - 1], start = cells[0];
     const to = boxAt(end[0] + end[2], end[1] + end[3])?.n ?? null;
+    const from = boxAt(start[0] - start[2], start[1] - start[3])?.n ?? null;
     const k = to ? `r-${to.k.slice(2)}` : "r-neutral";
-    edges.push({ el: group ?? p, cells: g.line(cells, k), to: to?.id ?? null, k });
+    edges.push({ el: group ?? p, cells: g.line(cells, k), from: from?.id ?? null, to: to?.id ?? null, k });
   }
 
   // Edge labels, where they find blank cells next to their spot.

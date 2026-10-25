@@ -95,8 +95,10 @@ npm run test:e2e               # playwright (desktop + phone)
   every repository that serves a page of the site (detection-lab, work-mockups). ASCII mode is DOM and
   CSS only: no canvas and no WebGL (a full-page WebGL display was tried and stuttered). On the landing
   page the mode is a TUI on one 8x16 character grid (`src/terminal/`, `src/ascii/tui.ts`): box-drawing
-  frames, a 96-column measure, packets and flashes in the diagram moved by the compositor, a CSS field
-  behind it; `test/e2e/ascii-landing.spec.ts` holds its layout, its motion and its cost.
+  frames, a 96-column measure, a CSS field behind it; in the diagram a journey is always under way
+  (a packet from the visitor to a destination, each box lit as it is reached), moved by the
+  compositor, and under reduced motion the route to the page stays lit instead;
+  `test/e2e/ascii-landing.spec.ts` holds its layout, its motion and its cost.
   `test/unit/node-panel.test.ts` and `test/unit/console-hello.test.ts` pin the copies' fingerprints and
   compare a sibling checkout's copy byte for byte.
 - The console greets whoever opens it (`src/console-hello`), once per page load, never under automation.

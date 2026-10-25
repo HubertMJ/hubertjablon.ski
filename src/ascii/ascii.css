@@ -84,8 +84,9 @@ html:not(.ascii) .ascii-dg-wrap { display: none; }
  * cells, faded by the compositor). A packet's cell is opaque, so the line passes under it. */
 .ascii-dg-fx { position: absolute; inset: 0; width: auto; background: transparent; pointer-events: none; }
 .ascii-dg-pk { overflow: hidden; }
-.ascii-pk { position: absolute; top: 0; left: 0; display: block; opacity: 0; background: var(--bg, #07090a); will-change: transform, opacity; }
-.ascii-dg-lit { inset: auto; width: max-content; opacity: 0; will-change: opacity; }
+.ascii-pk { position: absolute; top: 0; left: 0; display: block; opacity: 0; font-weight: 700; background: var(--bg, #07090a); will-change: transform, opacity; }
+.ascii-dg-lit { inset: auto; width: max-content; opacity: 0; font-weight: 700; will-change: opacity; }
+.ascii-dg-lit .fill { opacity: 0.6; }
 .ascii-dg-lit.inv .on:not(.fill) { color: #07090a; font-weight: 700; }
 .ascii-dg[hidden], .ascii-dg-fx[hidden] { display: none; }
 .ascii-dg-fx .z { color: #3a463e; }

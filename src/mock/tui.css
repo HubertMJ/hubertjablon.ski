@@ -31,7 +31,13 @@ html.ascii body::after { display: none; }
  * the compositor's to scroll; b draws its own in the display. Body makes a stacking context so the
  * field lies over its background and under everything else. */
 html.ascii body { position: relative; z-index: 0; }
-html.ascii:not(.ascii-gl) body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("./field.svg") 0 0 / 256px 256px repeat; }
+html.ascii:not(.ascii-gl) body::before { content: ""; position: fixed; top: 0; left: 0; width: calc(100% + 256px); height: calc(100% + 256px); z-index: -1; pointer-events: none;
+  background: url("./field.svg") 0 0 / 256px 256px repeat; will-change: transform, opacity;
+  /* A drift of a cell in forty seconds and a breath every forty, both the compositor's: no script, no paint. */
+  animation: field-drift 1280s linear infinite, field-breathe 40s ease-in-out infinite alternate; }
+@keyframes field-drift { to { transform: translate(-256px, -256px); } }
+@keyframes field-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html.ascii:not(.ascii-gl) body::before { animation: none; } }
 /* Everything the same size, on the line (the h1 below is the one exception, sized in whole cells). */
 html.ascii :is(h2, h3, p, li, a, figcaption, .small, .btn, .eyebrow) { font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
 /* The landing page's decorations (ascii.css) are in the markup here, as text. */
@@ -96,7 +102,7 @@ html.ascii .entry-figure { width: calc(var(--fig) * 1ch); max-width: 100%; margi
 /* The drawing and its popup, without the landing page's glow, on the page's own row. */
 .ascii-dg-wrap { margin-inline: auto; }
 .ascii-dg, .ascii-dg-fx, .ascii-tip, .ascii-banner { line-height: 16px; }
-.ascii-dg .pk, .ascii-dg .on, .ascii-dg .focus, .ascii-banner { text-shadow: none; }
+.ascii-dg .pk, .ascii-dg .on, .ascii-dg .focus, .ascii-dg-fx .pk, .ascii-dg-fx .on, .ascii-dg-fx .focus, .ascii-banner { text-shadow: none; }
 .ascii-dg .fill { opacity: 0.5; }
 
 /* ---------- the card ---------- */

@@ -217,18 +217,22 @@ test("mock-up b: a touch scroll draws nothing while no diagram is on screen @mob
   };
   // The counts since the last call, with the diagram ticks the display drew meanwhile.
   const gl = () => page.evaluate(() => {
-    const w = window as unknown as { __gl: { draw: number; tex: number; bitmap: number; ticks?: number } };
-    const ticks = Number((document.querySelector("canvas.ascii-screen") as HTMLElement).dataset.ticks ?? 0);
-    const r = { draw: w.__gl.draw, tex: w.__gl.tex, bitmap: w.__gl.bitmap, ticks: ticks - (w.__gl.ticks ?? 0) };
-    w.__gl.draw = w.__gl.tex = w.__gl.bitmap = 0; w.__gl.ticks = ticks;
+    const w = window as unknown as { __gl: { draw: number; tex: number; bitmap: number; ticks?: number; field?: number } };
+    const d = (document.querySelector("canvas.ascii-screen") as HTMLElement).dataset;
+    const ticks = Number(d.ticks ?? 0), field = Number(d.fieldFrames ?? 0);
+    const r = { draw: w.__gl.draw, tex: w.__gl.tex, bitmap: w.__gl.bitmap, ticks: ticks - (w.__gl.ticks ?? 0), field: field - (w.__gl.field ?? 0) };
+    w.__gl.draw = w.__gl.tex = w.__gl.bitmap = 0; w.__gl.ticks = ticks; w.__gl.field = field;
     return r;
   });
   expect(await page.evaluate(() => document.querySelector("pre.ascii-dg:not([hidden])")!.getBoundingClientRect().bottom)).toBeLessThan(0);
+  // One drag first, so the field's last idle frame is not counted as the scroll's; then the count.
+  await drag();
   await gl();
   await drag();
   const quiet = await gl();
   expect(await page.evaluate(() => document.querySelector("pre.ascii-dg:not([hidden])")!.getBoundingClientRect().bottom)).toBeLessThan(0);
-  expect({ draw: quiet.draw, tex: quiet.tex, bitmap: quiet.bitmap }, "GL work during a scroll with nothing animating on screen").toEqual({ draw: 0, tex: 0, bitmap: 0 });
+  // The field rests while the page scrolls (the drags are closer together than its rest).
+  expect({ draw: quiet.draw, tex: quiet.tex, bitmap: quiet.bitmap, field: quiet.field }, "GL work during a scroll with nothing animating on screen").toEqual({ draw: 0, tex: 0, bitmap: 0, field: 0 });
   // At the diagram its packets move: a tick of the drawing costs at most the three row uploads of
   // the document layer and a strip pass or two, still or scrolling alike; a scroll itself adds
   // nothing (the cursor, if its row comes on screen, two blinks a second).
@@ -243,9 +247,11 @@ test("mock-up b: a touch scroll draws nothing while no diagram is on screen @mob
   expect(still.ticks).toBeGreaterThan(0);
   for (const [name, x] of [["still", still], ["scrolling", moving]] as const) {
     // A tick is one draw of the fx program into the drawing's own canvas (a packet in chunks of
-    // 128 cells), no texture upload, no strip.
+    // 128 cells), no texture upload, no strip; a frame of the field (8 a second on a phone, none
+    // while scrolling) one draw and one bitmap.
     expect(x.tex, `${name}: texture uploads during ${x.ticks} ticks`).toBe(0);
-    expect(x.draw, `${name}: draws for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks * 2 + 4);
-    expect(x.bitmap, `${name}: bitmaps for ${x.ticks} ticks`).toBeLessThanOrEqual(x.ticks + 4);
+    expect(x.draw, `${name}: draws for ${x.ticks} ticks and ${x.field} field frames`).toBeLessThanOrEqual(x.ticks * 2 + x.field + 4);
+    expect(x.bitmap, `${name}: bitmaps for ${x.ticks} ticks and ${x.field} field frames`).toBeLessThanOrEqual(x.ticks + x.field + 4);
   }
+  expect(moving.field, "the field rests while the page scrolls").toBeLessThanOrEqual(2);
 });

@@ -25,10 +25,7 @@ uniform int uRampN;        // ramp glyphs, at indices 1..uRampN
 uniform float uInk[24];    // each ramp glyph's coverage, lightest first
 uniform vec3 uBg;
 uniform float uOverlay;    // 1: drawing the viewport's layer alone, clear wherever it has nothing
-uniform vec3 uField;       // the quiet field behind the page: the dot's glyph, the colon's, and its seed (0 0 0: none)
-uniform vec3 uFieldCol;
 out vec4 o;
-float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
 const int BOLD = 1, HAS_BG = 2, LIGHT = 4, INV = 8, FILL = 16;
 void main(){
   // The pixel from the top, then its cell in the viewport and in the document.
@@ -74,14 +71,9 @@ void main(){
       }
     } else g = 0;
   }
-  // An empty cell of the page: the field, a dot in a few cells in a hundred, faint, drifting with
-  // the seed; never under a glyph, so no text loses contrast to it.
-  if(g == 0 && !inView && (a.b & HAS_BG) == 0 && uField.x > 0.5){
-    float h = h21(vec2(dc) + vec2(uField.z, floor(uField.z*0.37)));
-    if(h < 0.055){ g = int(uField.x); fg = uFieldCol; }
-    else if(h < 0.068){ g = int(uField.y); fg = uFieldCol; }
-  }
-  if(g == 0){ o = vec4(bg, 1.); return; }
+  // An empty cell of the page is clear: the field behind the strips shows through there, and only
+  // there (a cell with a glyph or a background is opaque, so no text loses contrast to the field).
+  if(g == 0){ o = (!inView && (a.b & HAS_BG) == 0) ? vec4(0.) : vec4(bg, 1.); return; }
   int row = g/uAtlasCols + ((a.b & BOLD) != 0 ? uBoldRow : 0), col = g - (g/uAtlasCols)*uAtlasCols;
   float m = texture(uAtlas, vec2((float(col) + lc.x)/float(uAtlasCols), (float(row) + lc.y)/uAtlasRows)).a;
   o = vec4(mix(bg, min(fg*k, vec3(1.)), m), 1.);
@@ -153,4 +145,38 @@ void main(){
   int row = g/uAtlasCols + (bold ? uBoldRow : 0), col = g - (g/uAtlasCols)*uAtlasCols;
   float m = texture(uAtlas, vec2((float(col) + vUv.x)/float(uAtlasCols), (float(row) + vUv.y)/uAtlasRows)).a;
   o = vec4(mix(uBg, min(vCol*k, vec3(1.)), m), 1.);
+}`;
+
+/** The quiet field behind the page: a dot (or the odd colon) in a few cells in a hundred, faint, on a
+ * fixed canvas under the strips, which are clear where the page has nothing. Its light breathes in
+ * large slow waves, and now and then a faint band passes down the grid; all of it from the time
+ * alone, so a frame of it costs one small pass and no upload. */
+export const FIELD_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uAtlas;
+uniform vec2 uCell;        // device pixels per cell
+uniform float uHeight;     // the canvas's height in device pixels
+uniform float uTime;       // seconds; constant for a still field
+uniform vec2 uGlyphs;      // the dot's and the colon's atlas indices
+uniform int uAtlasCols;
+uniform float uAtlasRows;
+uniform vec3 uBg;
+uniform vec3 uCol;         // the dots' colour at full breath
+out vec4 o;
+float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y);
+  vec2 c = floor(px/uCell), lc = fract(px/uCell);
+  float h = h21(c);
+  float g = h < 0.055 ? uGlyphs.x : h < 0.068 ? uGlyphs.y : 0.;
+  if(g < 0.5){ o = vec4(uBg, 1.); return; }
+  // Breath: a slow wave across the grid (a cycle in 48 s), each dot a little out of step with its
+  // neighbours; and a band that drifts down the grid once a minute, barely there.
+  float wave = 0.5 + 0.5*sin(uTime*0.131 + c.x*0.045 + c.y*0.09 + h21(c + 7.)*1.5);
+  float band = exp(-pow((c.y - mod(uTime*1.4, 420.) + 60.)/5., 2.))*0.35;
+  float k = 0.55 + 0.45*wave + band;
+  int gi = int(g + .5);
+  int row = gi/uAtlasCols, col = gi - row*uAtlasCols;
+  float m = texture(uAtlas, vec2((float(col) + lc.x)/float(uAtlasCols), (float(row) + lc.y)/uAtlasRows)).a;
+  o = vec4(mix(uBg, uCol, m*k), 1.);
 }`;

@@ -53,9 +53,11 @@ html.ascii *, html.ascii *::before, html.ascii *::after { border-radius: 0 !impo
 /* The strips: the page's glyphs, drawn once, in a layer over the page the browser scrolls itself; the
  * overlay: what stays on screen (the header, a popup, a toast), clear elsewhere, fixed over them. */
 .ascii-strips { position: absolute; top: 0; left: 0; width: 100%; z-index: 2147482998; pointer-events: none; background: var(--bg); overflow: hidden; }
-.ascii-strip { position: absolute; left: 0; display: block; }
+.ascii-strip { position: absolute; left: 0; display: block; z-index: 1; }
 /* Over a drawing's place: what moves in it (packets, lit boxes), and the cursor's cell. */
-.ascii-fx { position: absolute; display: block; }
+.ascii-fx { position: absolute; display: block; z-index: 2; }
+/* Under the strips, fixed: the quiet field, seen where the page has nothing. */
+.ascii-field { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: 0; }
 .ascii-screen { position: fixed; top: 0; left: 0; z-index: 2147482999; width: 100vw; height: 100vh; height: 100lvh; display: block; pointer-events: none; }
 html.ascii-gl body { position: relative; }
 html.ascii-gl body::after { display: none; }

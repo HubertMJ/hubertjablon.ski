@@ -31,7 +31,7 @@ const tone = (cls: string, ch: string): ReturnType<typeof toneOf> => {
   if (!t) { t = toneOf(cls, ch); tones.set(key, t); }
   return t;
 };
-import { COMPOSE, FX_FRAG, FX_MAX, FX_VERT, VERT } from "./shaders";
+import { COMPOSE, FIELD_FRAG, FX_FRAG, FX_MAX, FX_VERT, VERT } from "./shaders";
 
 export interface Display {
   destroy(): void;
@@ -48,10 +48,10 @@ const STRIP = 256;
 const RAMP_N = 14;
 const ATLAS_COLS = 32;
 const BG: [number, number, number] = [0x07 / 255, 0x09 / 255, 0x0a / 255];
-/** The field's dots: the dim green at a tenth of its strength over the black. */
-const FIELD: [number, number, number] = [0x14 / 255, 0x1e / 255, 0x18 / 255];
+/** The field's dots at full breath: the dim green at an eighth of its strength over the black. */
+const FIELD: [number, number, number] = [0x16 / 255, 0x22 / 255, 0x1a / 255];
 /** What the display draws itself (the diagrams), or what is not to be seen. */
-const SKIP = "canvas, .ascii-dg, .ascii-dg-fx, .ascii-src, .ascii-bg, .ascii-said, .np-slot, script, style, template";
+const SKIP = "canvas, .ascii-strips, .ascii-dg, .ascii-dg-fx, .ascii-src, .ascii-bg, .ascii-said, .np-slot, script, style, template";
 const SEED = [...` !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_\`abcdefghijklmnopqrstuvwxyz{|}~`,
   ..."─│┌┐└┘├┤┬┴┼╭╮╰╯┄┆═║╔╗╚╝▶◀▲▼■□▓▒░█·…–—×⇄→←↑↓≠≈°", ..."ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"];
 
@@ -168,9 +168,10 @@ export function mountGl(opts: { still: boolean }): Display | null {
   overlay.setAttribute("aria-hidden", "true");
   const overlayCtx = overlay.getContext("bitmaprenderer");
   if (!overlayCtx) return null;
-  const prog = program(gl, COMPOSE, ["uDocA", "uDocFg", "uDocBg", "uViewA", "uViewFg", "uViewBg", "uAtlas", "uCell", "uHeight", "uScroll", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg", "uOverlay", "uField", "uFieldCol"]);
+  const prog = program(gl, COMPOSE, ["uDocA", "uDocFg", "uDocBg", "uViewA", "uViewFg", "uViewBg", "uAtlas", "uCell", "uHeight", "uScroll", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg", "uOverlay"]);
+  const fieldProg = program(gl, FIELD_FRAG, ["uAtlas", "uCell", "uHeight", "uTime", "uGlyphs", "uAtlasCols", "uAtlasRows", "uBg", "uCol"]);
   const fxProg = program(gl, FX_FRAG, ["uFx", "uCell", "uSize", "uAtlas", "uAtlasCols", "uBoldRow", "uAtlasRows", "uRampN", "uInk", "uBg"], FX_VERT);
-  if (!prog || !fxProg) return null;
+  if (!prog || !fxProg || !fieldProg) return null;
   gl.bindVertexArray(gl.createVertexArray());
   const tex = { docA: texture(gl, gl.NEAREST), docFg: texture(gl, gl.NEAREST), docBg: texture(gl, gl.NEAREST), viewA: texture(gl, gl.NEAREST), viewFg: texture(gl, gl.NEAREST), viewBg: texture(gl, gl.NEAREST), atlas: texture(gl, gl.LINEAR), none: texture(gl, gl.NEAREST) };
   gl.bindTexture(gl.TEXTURE_2D, tex.none);
@@ -202,12 +203,15 @@ export function mountGl(opts: { still: boolean }): Display | null {
   const changed = (r0: number, r1: number): void => { docUp = docUp ? [Math.min(docUp[0], r0), Math.max(docUp[1], r1)] : [r0, r1]; touch(r0, r1); };
   let raf = 0, last = -1e9, frames = 0, lost = false, cursorOn = true, cursorT = 0, msSum = 0, msN = 0, resizeT = 0;
   let marks: Mark[] = [];
-  // The quiet field behind the page (shaders.ts): static, and on a desktop with a pointer, when the
-  // page has been still for a while, drifting a cell every FIELD_MS by drawing the strips on screen
-  // again (no upload, no work during a scroll; nothing of it with reduced motion or on a phone).
-  const FIELD_MS = 1500, IDLE_MS = 1200;
-  const fieldDrifts = !opts.still && !matchMedia("(pointer: coarse)").matches;
-  let fieldSeed = 0, fieldT = 0, scrollT = 0, lastScroll = -1;
+  // The quiet field behind the page (FIELD_FRAG): a fixed canvas under the strips, drawn from the
+  // time alone (no upload) at 15 frames a second on a desktop, 8 on a phone, not while the page
+  // scrolls (it resumes half a second after), not with reduced motion (one still frame), not
+  // while the tab is hidden (the loop stops).
+  const fieldCanvas = document.createElement("canvas");
+  fieldCanvas.className = "ascii-field";
+  const fieldCtx = fieldCanvas.getContext("bitmaprenderer");
+  const FIELD_MS = matchMedia("(pointer: coarse)").matches ? 1000 / 8 : 1000 / 15, SCROLL_REST_MS = 500;
+  let fieldT = -1e9, scrollT = -1e9, lastScroll = -1, fieldFrames = 0, fieldStill = false;
 
   const remeasure = (): void => {
     const m = measure(CELL_PX.w * dpr, CELL_PX.h * dpr);
@@ -264,6 +268,7 @@ export function mountGl(opts: { still: boolean }): Display | null {
     glCanvas.width = Math.round(cols * CELL_PX.w * dpr);
     glCanvas.height = Math.round(STRIP * dpr);
     viewDirty = true;
+    fieldStill = false; fieldT = -1e9;
     if (relayout) docDirty = true;
     return relayout;
   };
@@ -471,9 +476,32 @@ export function mountGl(opts: { still: boolean }): Display | null {
     gl.uniform1fv(prog.u.uInk, Float32Array.from({ length: 24 }, (_, i) => ink[i] ?? 1));
     gl.uniform3fv(prog.u.uBg, BG);
     gl.uniform1f(prog.u.uOverlay, isOverlay ? 1 : 0);
-    gl.uniform3f(prog.u.uField, cs.index("·"), cs.index(":"), fieldSeed);
-    gl.uniform3fv(prog.u.uFieldCol, FIELD);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  /** The field, one frame, at time t (seconds). */
+  const drawField = (t: number): void => {
+    if (!fieldCtx) return;
+    const w = overlay.width, h = overlay.height;
+    if (!w || !h) return;
+    if (fieldCanvas.width !== w || fieldCanvas.height !== h) { fieldCanvas.width = w; fieldCanvas.height = h; }
+    if (glCanvas.width !== w || glCanvas.height !== h) { glCanvas.width = w; glCanvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(fieldProg.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex.atlas);
+    gl.uniform1i(fieldProg.u.uAtlas, 0);
+    gl.uniform2f(fieldProg.u.uCell, CELL_PX.w * dpr, CELL_PX.h * dpr);
+    gl.uniform1f(fieldProg.u.uHeight, h);
+    gl.uniform1f(fieldProg.u.uTime, t);
+    gl.uniform2f(fieldProg.u.uGlyphs, cs.index("·"), cs.index(":"));
+    gl.uniform1i(fieldProg.u.uAtlasCols, ATLAS_COLS);
+    gl.uniform1f(fieldProg.u.uAtlasRows, atlasRows * 2);
+    gl.uniform3fv(fieldProg.u.uBg, BG);
+    gl.uniform3fv(fieldProg.u.uCol, FIELD);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    fieldCtx.transferFromImageBitmap(glCanvas.transferToImageBitmap());
+    fieldFrames++;
+    overlay.dataset.fieldFrames = String(fieldFrames);
   };
 
   const draw = (now: number): void => {
@@ -490,13 +518,10 @@ export function mountGl(opts: { still: boolean }): Display | null {
       cursorT = now; cursorOn = !cursorOn;
       drawCursor();
     }
-    // The field drifts while the page is still (not while it scrolls: a scroll must cost nothing).
+    // The field breathes while the page is not scrolling; still, it is drawn once.
     if (scrollY !== lastScroll) { lastScroll = scrollY; scrollT = now; }
-    if (fieldDrifts && now - scrollT > IDLE_MS && now - fieldT > FIELD_MS) {
-      fieldT = now; fieldSeed++;
-      const first = Math.floor(scrollY / STRIP), last = Math.floor((scrollY + cssH) / STRIP);
-      for (let i = first; i <= last && i < strips.length; i++) touch(Math.floor((i * STRIP) / CELL_PX.h), Math.floor(((i + 1) * STRIP) / CELL_PX.h));
-    }
+    if (opts.still) { if (!fieldStill) { drawField(0); fieldStill = true; } }
+    else if (now - scrollT > SCROLL_REST_MS && now - fieldT >= FIELD_MS - 2) { fieldT = now; drawField(now / 1000); }
     if (!docUp && !viewUp && !dirtyStrips.size && !allStrips) return;
     // Only what changed goes up again: the document layer's changed rows, or the viewport layer.
     if (docUp) {
@@ -627,6 +652,7 @@ export function mountGl(opts: { still: boolean }): Display | null {
     }
     return out;
   } });
+  stripsEl.prepend(fieldCanvas);
   document.body.prepend(stripsEl, overlay);
   overlay.dataset.state = opts.still ? "still" : "live";
   remeasure();

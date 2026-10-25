@@ -638,3 +638,31 @@ test.describe("ASCII mock-ups on a wide desktop", () => {
     });
   }
 });
+
+// The quiet field behind both mock-ups breathes while the page is still (a region of it with no text
+// in it changes between two looks two seconds apart), and stands still with reduced motion.
+test.describe("ASCII mock-ups' field", () => {
+  for (const mock of ["a", "b"] as const) {
+    test(`mock-up ${mock}: the field moves when idle and not under reduced motion`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // A region right of the hero's words, under the header: field only (no cursor, no drawing).
+      const clip = { x: 1200, y: 120, width: 200, height: 220 };
+      const look = async (): Promise<string> => (await page.screenshot({ clip })).toString("base64");
+      await page.goto(`/mock/${mock}/`);
+      await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
+      await page.waitForTimeout(1500);
+      expect(await page.locator(".hero .wrap").boundingBox().then((b) => b!.x + b!.width)).toBeLessThan(clip.x);
+      const a = await look();
+      await page.waitForTimeout(2200);
+      const b = await look();
+      expect(b, "the field changed between two looks").not.toBe(a);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`/mock/${mock}/`);
+      await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
+      await page.waitForTimeout(1500);
+      const c = await look();
+      await page.waitForTimeout(2200);
+      expect(await look(), "still under reduced motion").toBe(c);
+    });
+  }
+});

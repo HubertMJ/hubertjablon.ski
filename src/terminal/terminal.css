@@ -14,6 +14,7 @@ html.ascii:root, html.ascii:root[data-theme] {
    * centre the measure and the figure on one axis: set by tui.ts before first paint from the
    * viewport's width and the cell; these are the narrowest phone's, should the script not run. */
   --cols: 40; --left: 2; --fig: 40; --fig-left: 2;
+  --cw: 8px; /* the cell's width: every width is a multiple of it in px, not ch, which WebKit rounds short of the glyph */
   --frame: #3a463e;
   font-size: var(--cell); line-height: var(--row); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip;
 }
@@ -31,13 +32,13 @@ html.ascii :is(ul, ol) { padding: 0; list-style: none; }
 html.ascii a { color: var(--accent); text-decoration: none; }
 html.ascii a:hover, html.ascii a:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
 html.ascii strong { color: var(--accent); font-weight: 700; }
-html.ascii .skip-link { left: 2ch; }
+html.ascii .skip-link { left: calc(2 * var(--cw)); }
 
 /* One grid, one origin: the measure (96 columns, or what a narrow screen holds less two of gutter
  * each side) at the whole-cell offset that centres it; the figure likewise, wider, on the same axis.
  * A frame drawn to a box is then exactly as wide as the box, and every column of the page is a
  * column of the grid. */
-html.ascii .wrap { width: calc(var(--cols) * 1ch); max-width: 100%; margin: 0 0 0 calc(var(--left) * 1ch); padding: 0; }
+html.ascii .wrap { width: calc(var(--cols) * var(--cw)); max-width: 100%; margin: 0 0 0 calc(var(--left) * var(--cw)); padding: 0; }
 
 /* ---------- the field behind the page ---------- */
 /* Two tiles of faint dots on the cell grid, fixed, the compositor's to scroll and to move: the near
@@ -56,15 +57,15 @@ html.ascii body::after { background-image: url("./field-shade.svg"); animation: 
 
 /* ---------- the header: one row, two on a phone ---------- */
 html.ascii .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border: 0; backdrop-filter: none; }
-html.ascii .site-header__inner { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 2ch; min-height: 0; padding-block: var(--row); }
+html.ascii .site-header__inner { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 calc(2 * var(--cw)); min-height: 0; padding-block: var(--row); }
 html.ascii .site-header::after { content: ""; display: block; height: var(--row); background: repeating-linear-gradient(90deg, var(--frame) 0 5px, transparent 5px 8px) center / 100% 1px no-repeat var(--bg); }
 /* The header stands in front: a section reached by a link stops under it, not behind it. */
 html.ascii [id] { scroll-margin-top: calc(4 * var(--row)); }
-html.ascii .brand { display: inline-flex; gap: 0 1ch; font-weight: 700; color: var(--text); }
+html.ascii .brand { display: inline-flex; gap: 0 var(--cw); font-weight: 700; color: var(--text); }
 html.ascii .brand:hover, html.ascii .brand:focus-visible { background: none; color: var(--accent); }
 html.ascii .brand__name { overflow: visible; text-overflow: clip; }
 html.ascii .brand__mark, html.ascii .brand__dot { color: var(--accent); }
-html.ascii .site-nav ul { display: flex; gap: 0 1ch; flex-wrap: wrap; }
+html.ascii .site-nav ul { display: flex; gap: 0 var(--cw); flex-wrap: wrap; }
 html.ascii .site-nav a { color: var(--text-muted); padding: 0; background: none; }
 html.ascii .site-nav a:hover, html.ascii .site-nav a:focus-visible { color: var(--accent-ink); }
 html.ascii .site-header__tools { display: none; }
@@ -80,19 +81,19 @@ html.ascii .eyebrow::before, html.ascii .eyebrow::after { text-transform: none; 
 html.ascii h1 { font-size: calc(var(--cell) * 3); line-height: calc(3 * var(--row)); font-weight: 700; letter-spacing: 0; color: var(--accent); margin: 0 0 var(--row); }
 html.ascii h1::before { content: none; }
 @media (max-width: 760px) { html.ascii h1 { font-size: calc(var(--cell) * 2); line-height: calc(2 * var(--row)); } }
-html.ascii .hero__lead { max-width: 72ch; color: var(--text); }
+html.ascii .hero__lead { max-width: calc(72 * var(--cw)); color: var(--text); }
 
 /* ---------- sections, boxes ---------- */
 html.ascii .section { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); border: 0; }
 html.ascii .section__head { margin-bottom: var(--row); }
 html.ascii h2 { font-weight: 700; margin: 0 0 var(--row); }
 html.ascii h3 { font-weight: 700; }
-html.ascii .section__lead { max-width: 80ch; color: var(--text-muted); }
+html.ascii .section__lead { max-width: calc(80 * var(--cw)); color: var(--text-muted); }
 html.ascii .small { color: var(--text-muted); }
 /* A box (a card, the figure): a frame of box-drawing characters round it, drawn by tui.ts to the
  * box's measured size, its title (data-title) on the top edge; the content one row and two columns
  * in from it. Opaque, so the field passes behind it, not through its words. */
-html.ascii :is(.card, .entry-figure) { position: relative; padding: var(--row) 2ch; border: 0; background: var(--bg); box-shadow: none; }
+html.ascii :is(.card, .entry-figure) { position: relative; padding: var(--row) calc(2 * var(--cw)); border: 0; background: var(--bg); box-shadow: none; }
 html.ascii .card { gap: 0; }
 html.ascii .box__frame { position: absolute; inset: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; color: var(--frame); pointer-events: none; user-select: none; overflow: hidden; }
 html.ascii .box__frame .t { color: var(--text-muted); font-weight: 700; }
@@ -100,17 +101,19 @@ html.ascii .box__frame .t { color: var(--text-muted); font-weight: 700; }
 /* ---------- the way in ---------- */
 /* The figure breaks out of the measure so the wide drawing has its columns on a desktop: as wide as
  * the figure's columns, centred on the measure's axis by its own whole-cell offset. */
-html.ascii .entry-figure { width: calc(var(--fig) * 1ch); max-width: none; margin: var(--row) 0 0 calc((var(--fig-left) - var(--left)) * 1ch); }
-html.ascii .entry-figure figcaption { margin-top: var(--row); max-width: 92ch; }
+html.ascii .entry-figure { width: calc(var(--fig) * var(--cw)); max-width: none; margin: var(--row) 0 0 calc((var(--fig-left) - var(--left)) * var(--cw)); }
+html.ascii .entry-figure figcaption { margin-top: var(--row); max-width: calc(92 * var(--cw)); }
 /* The wide drawing needs its 144 columns; narrower than that (a phone, in landscape too) the tall one shows. */
 html.ascii .entry-map--wide { display: none; }
 @media (min-width: 1200px) { html.ascii .entry-map--wide { display: block; } html.ascii .entry-map--narrow { display: none; } }
 /* The drawing and its layers on the page's own row, centred in the figure. */
 html.ascii .ascii-dg-wrap { margin-inline: auto; }
 html.ascii :is(.ascii-dg, .ascii-dg-fx, .ascii-dg-pk, .ascii-dg-lit, .ascii-tip) { line-height: var(--row); }
+/* The popup in the cell's font too, so its frame is straight where glyph advances are not rounded (WebKit). */
+html.ascii .ascii-tip { font-size: var(--cell); }
 
 /* ---------- the cards ---------- */
-html.ascii .cards { display: grid; gap: var(--row) 2ch; grid-template-columns: repeat(auto-fit, minmax(min(100%, 44ch), 1fr)); }
+html.ascii .cards { display: grid; gap: var(--row) calc(2 * var(--cw)); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(44 * var(--cw))), 1fr)); }
 html.ascii .card > * + *:not(.card__title) { margin-top: var(--row); }
 /* The frame's title says what the status said. */
 html.ascii .card__status { display: none; }
@@ -118,7 +121,7 @@ html.ascii .card__title a { color: var(--accent); }
 html.ascii .card__lead { color: var(--text); }
 html.ascii .card__tags { color: var(--text-faint); }
 /* The buttons on the card's last row, whatever the card beside it holds. */
-html.ascii .card__actions { display: flex; flex-wrap: wrap; gap: var(--row) 2ch; margin-top: auto !important; padding-top: var(--row); }
+html.ascii .card__actions { display: flex; flex-wrap: wrap; gap: var(--row) calc(2 * var(--cw)); margin-top: auto !important; padding-top: var(--row); }
 html.ascii .btn { display: inline-block; min-height: 0; padding: 0; border: 0; margin: 0; font-weight: 700; background: none; transition: none; transform: none; }
 html.ascii .btn--primary { color: var(--accent-ink); background: var(--accent); }
 html.ascii .btn--primary:hover, html.ascii .btn--primary:focus-visible { background: var(--text); color: var(--accent-ink); }
@@ -126,11 +129,11 @@ html.ascii .btn--ghost { color: var(--accent); }
 html.ascii .btn--ghost:hover, html.ascii .btn--ghost:focus-visible { background: var(--accent); color: var(--accent-ink); }
 
 /* ---------- about ---------- */
-html.ascii .about__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--row) 2ch; }
-@media (min-width: 1200px) { html.ascii .about__grid { grid-template-columns: minmax(0, 1fr) 38ch; } }
-html.ascii .prose p { max-width: 80ch; color: var(--text); margin: 0 0 var(--row); }
+html.ascii .about__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--row) calc(2 * var(--cw)); }
+@media (min-width: 1200px) { html.ascii .about__grid { grid-template-columns: minmax(0, 1fr) calc(38 * var(--cw)); } }
+html.ascii .prose p { max-width: calc(80 * var(--cw)); color: var(--text); margin: 0 0 var(--row); }
 html.ascii .about__sub { margin: var(--row) 0; }
-html.ascii .skills { display: flex; flex-wrap: wrap; gap: 0 2ch; margin: 0; }
+html.ascii .skills { display: flex; flex-wrap: wrap; gap: 0 calc(2 * var(--cw)); margin: 0; }
 html.ascii .skills li { padding: 0; border: 0; background: none; color: var(--text); font-weight: 400; }
 html.ascii .skills li::before { content: "["; color: var(--text-faint); }
 html.ascii .skills li::after { content: "]"; color: var(--text-faint); }
@@ -138,7 +141,7 @@ html.ascii .skills li::after { content: "]"; color: var(--text-faint); }
 html.ascii .elsewhere { position: relative; top: auto; }
 html.ascii .elsewhere__list { display: block; margin: 0; }
 html.ascii .elsewhere__list li + li { border: 0; margin-top: var(--row); }
-html.ascii .elsewhere__list a { display: flex; flex-wrap: wrap; gap: 0 1ch; min-height: 0; margin: 0; padding: 0; color: var(--text); transition: none; }
+html.ascii .elsewhere__list a { display: flex; flex-wrap: wrap; gap: 0 var(--cw); min-height: 0; margin: 0; padding: 0; color: var(--text); transition: none; }
 html.ascii .elsewhere__list a:hover, html.ascii .elsewhere__list a:focus-visible { background: none; color: var(--text); }
 html.ascii .elsewhere__glyph { display: none; }
 html.ascii .elsewhere__text { display: contents; }

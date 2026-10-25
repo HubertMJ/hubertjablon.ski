@@ -54,8 +54,8 @@ const common = {
   target: ["es2022", "chrome110", "firefox110", "safari16"],
   metafile: true,
   legalComments: "none",
-  // ASCII mode's font (src/ascii/fonts), emitted beside the CSS with a content hash like the rest.
-  loader: { ".woff2": "file" },
+  // ASCII mode's font (src/ascii/fonts) and the mock-ups' field tile, emitted beside the CSS with a content hash like the rest.
+  loader: { ".woff2": "file", ".svg": "file" },
   assetNames: "[name]-[hash]",
   logLevel: "warning",
   plugins: [trafficPlugin],

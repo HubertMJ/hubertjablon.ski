@@ -10,7 +10,7 @@
   --row: 16px; /* the line: every height and gap is a whole number of these (not the lh unit, which a phone browser of 2022 does not have, and then drops the whole declaration) */
   /* The columns the viewport holds less two of gutter each side: set by mock.ts before first paint from
    * the viewport's width and the cell; this is the narrowest phone's, should the script not run. */
-  --cols: 40;
+  --cols: 40; --left: 2; --fig: 40; --fig-left: 2;
   --bg: #07090a;
   --text: #c9d4c5;
   --text-muted: #8f9c90;
@@ -27,6 +27,11 @@ html.ascii:root, html.ascii:root[data-theme] { font-size: var(--cell); line-heig
 html.ascii body { margin: 0; font: 400 var(--cell)/16px "LabMono", ui-monospace, monospace; color: var(--text); background: var(--bg); overflow-wrap: anywhere;
   font-variant-ligatures: none; font-kerning: none; font-feature-settings: "liga" 0, "kern" 0; }
 html.ascii body::after { display: none; }
+/* A quiet field behind mock-up a: a tile of faint dots on the cell grid (static/field.svg), fixed,
+ * the compositor's to scroll; b draws its own in the display. Body makes a stacking context so the
+ * field lies over its background and under everything else. */
+html.ascii body { position: relative; z-index: 0; }
+html.ascii:not(.ascii-gl) body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: url("./field.svg") 0 0 / 256px 256px repeat; }
 /* Everything the same size, on the line (the h1 below is the one exception, sized in whole cells). */
 html.ascii :is(h2, h3, p, li, a, figcaption, .small, .btn, .eyebrow) { font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
 /* The landing page's decorations (ascii.css) are in the markup here, as text. */
@@ -38,10 +43,11 @@ html.ascii a:hover, html.ascii a:focus-visible { background: var(--accent); colo
 html.ascii strong { color: var(--accent); font-weight: 700; }
 .skip-link { position: absolute; left: 2ch; top: -calc(3 * var(--row)); } .skip-link:focus { top: var(--row); }
 
-/* The measure: 96 columns, or on a narrow screen the whole columns the viewport holds less two of
- * gutter each side (--cols, set by mock.ts from the real width and the measured cell, so a frame drawn
- * to a box is exactly as wide as the box). */
-.wrap { width: calc(min(96, var(--cols)) * 1ch); max-width: 100%; margin-inline: auto; }
+/* One grid, one origin: mock.ts sets, from the real width and the cell, the measure (96 columns, or
+ * what a narrow screen holds less two of gutter each side) and the whole-cell offset that centres it;
+ * the figure likewise, wider, centred on the same axis. A frame drawn to a box is then exactly as
+ * wide as the box, and every column of the page is a column of the display. */
+.wrap { width: calc(var(--cols) * 1ch); max-width: 100%; margin: 0 0 0 calc(var(--left) * 1ch); }
 
 /* ---------- the header: one row, two on a phone ---------- */
 html.ascii .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border: 0; }
@@ -81,7 +87,7 @@ html.ascii h3 { font-weight: 700; } html.ascii h3::before { content: "### "; col
 .box__frame .t { color: var(--text-muted); font-weight: 700; }
 
 /* The way in: the figure breaks out of the measure so the wide drawing has its 176 columns on a desktop. */
-.entry-figure { width: calc(min(180, var(--cols)) * 1ch); max-width: 100%; margin: var(--row) auto 0; }
+html.ascii .entry-figure { width: calc(var(--fig) * 1ch); max-width: 100%; margin: var(--row) 0 0 calc(var(--fig-left) * 1ch); }
 @media (max-width: 760px) { .entry-figure { padding-inline: 1ch; } }
 .entry-figure figcaption { margin-top: var(--row); max-width: 92ch; }
 .entry-map--wide { display: none; }

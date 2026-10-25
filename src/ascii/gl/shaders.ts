@@ -25,7 +25,10 @@ uniform int uRampN;        // ramp glyphs, at indices 1..uRampN
 uniform float uInk[24];    // each ramp glyph's coverage, lightest first
 uniform vec3 uBg;
 uniform float uOverlay;    // 1: drawing the viewport's layer alone, clear wherever it has nothing
+uniform vec3 uField;       // the quiet field behind the page: the dot's glyph, the colon's, and its seed (0 0 0: none)
+uniform vec3 uFieldCol;
 out vec4 o;
+float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
 const int BOLD = 1, HAS_BG = 2, LIGHT = 4, INV = 8, FILL = 16;
 void main(){
   // The pixel from the top, then its cell in the viewport and in the document.
@@ -70,6 +73,13 @@ void main(){
         if(fract(52.9829189*fract(dot(cf, vec2(0.06711056, 0.00583715)))) > p) g = 0;
       }
     } else g = 0;
+  }
+  // An empty cell of the page: the field, a dot in a few cells in a hundred, faint, drifting with
+  // the seed; never under a glyph, so no text loses contrast to it.
+  if(g == 0 && !inView && (a.b & HAS_BG) == 0 && uField.x > 0.5){
+    float h = h21(vec2(dc) + vec2(uField.z, floor(uField.z*0.37)));
+    if(h < 0.055){ g = int(uField.x); fg = uFieldCol; }
+    else if(h < 0.068){ g = int(uField.y); fg = uFieldCol; }
   }
   if(g == 0){ o = vec4(bg, 1.); return; }
   int row = g/uAtlasCols + ((a.b & BOLD) != 0 ? uBoldRow : 0), col = g - (g/uAtlasCols)*uAtlasCols;

@@ -32,7 +32,9 @@ function frame(el: HTMLElement): void {
   new ResizeObserver(draw).observe(el);
 }
 
-/** The whole columns the viewport holds, less two of gutter each side, as --cols for tui.css. From the
+/** The page's columns and where they start, for tui.css: the measure and the figure, each a whole
+ * number of cells wide and centred on the viewport at a whole-cell offset, so both share one axis
+ * and every column is a column of the display. From the
  * document's width and the design's 8 px cell before first paint (this script is a module, run
  * before the page is painted); measured again once the fonts are in, in case a phone scaled the text
  * (iOS, kept from it by text-size-adjust); then only when the width changes (a phone's address bar
@@ -40,7 +42,13 @@ function frame(el: HTMLElement): void {
 let cell = 8, width = 0;
 function columns(): void {
   width = document.documentElement.clientWidth;
-  document.documentElement.style.setProperty("--cols", String(Math.max(20, Math.floor(width / cell) - 4)));
+  const total = Math.floor(width / cell);
+  const cols = Math.max(20, Math.min(96, total - 4)), fig = Math.max(20, Math.min(180, total - 4));
+  const st = document.documentElement.style;
+  st.setProperty("--cols", String(cols));
+  st.setProperty("--left", String(Math.max(0, Math.floor((total - cols) / 2))));
+  st.setProperty("--fig", String(fig));
+  st.setProperty("--fig-left", String(Math.max(0, Math.floor((total - fig) / 2))));
 }
 function measure(): void {
   const s = document.createElement("span");

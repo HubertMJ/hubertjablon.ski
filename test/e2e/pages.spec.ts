@@ -611,3 +611,30 @@ test.describe("ASCII mock-ups", () => {
     });
   }
 });
+
+// The mock-ups on wide desktops: the text column and the figure, each a whole number of cells wide,
+// are centred on the viewport within a cell of each other, and nothing is cut or scrolls sideways.
+test.describe("ASCII mock-ups on a wide desktop", () => {
+  for (const mock of ["a", "b"] as const) {
+    test(`mock-up ${mock}: the column and the diagram share the viewport's axis at 1680, 1920, 2000 and 2560`, async ({ page }) => {
+      for (const w of [1680, 1920, 2000, 2560]) {
+        await page.setViewportSize({ width: w, height: 1000 });
+        await page.goto(`/mock/${mock}/`);
+        await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
+        await page.waitForTimeout(400);
+        const r = await page.evaluate(() => {
+          const mid = (sel: string): number => { const b = document.querySelector(sel)!.getBoundingClientRect(); return (b.left + b.right) / 2; };
+          const right = (sel: string): number => document.querySelector(sel)!.getBoundingClientRect().right;
+          return { w: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, wrap: mid(".hero .wrap"), header: mid(".site-header__inner"), figure: mid(".entry-figure"), dg: mid("pre.ascii-dg:not([hidden])"), figRight: right(".entry-figure"), wrapLeft: document.querySelector(".hero .wrap")!.getBoundingClientRect().left, figLeft: document.querySelector(".entry-figure")!.getBoundingClientRect().left };
+        });
+        const axis = r.w / 2;
+        for (const [name, x] of [["column", r.wrap], ["header", r.header], ["figure", r.figure], ["diagram", r.dg]] as const) expect(Math.abs(x - axis), `${w}px: ${name} off the axis by ${(x - axis).toFixed(1)} px`).toBeLessThanOrEqual(8);
+        expect(r.sw, `${w}px: sideways scroll`).toBe(r.w);
+        expect(r.figRight, `${w}px: figure cut`).toBeLessThanOrEqual(r.w);
+        // On whole cells, both.
+        expect(r.wrapLeft % 8, `${w}px: column on a cell`).toBe(0);
+        expect(r.figLeft % 8, `${w}px: figure on a cell`).toBe(0);
+      }
+    });
+  }
+});

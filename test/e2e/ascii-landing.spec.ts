@@ -283,10 +283,12 @@ test("under reduced motion no packet rides and the route to this page stays lit"
   await page.waitForTimeout(2500);
   expect(await page.locator(".ascii-pk").count()).toBe(0);
   expect(await page.locator(".ascii-dg-lit").count()).toBe(0);
+  // (Cells, not spans: the layer draws a run of neighbouring cells of one class as one span.)
   const layer = page.locator(".ascii-dg-wrap:has(pre.ascii-dg:not([hidden])) .ascii-dg-fx:not(.ascii-dg-pk)");
-  expect(await layer.locator(".hot").count(), "hot line cells").toBeGreaterThan(10);
-  expect(await layer.locator(".on.b-site:not(.fill)").count(), "this site's frame on").toBeGreaterThan(10);
-  expect(await layer.locator(".on.b-path:not(.fill)").count(), "the boxes on the way on").toBeGreaterThan(30);
+  const cells = (sel: string) => layer.locator(sel).evaluateAll((es) => es.reduce((n, e) => n + [...(e.textContent ?? "")].length, 0));
+  expect(await cells(".hot"), "hot line cells").toBeGreaterThan(10);
+  expect(await cells(".on.b-site:not(.fill)"), "this site's frame on").toBeGreaterThan(10);
+  expect(await cells(".on.b-path:not(.fill)"), "the boxes on the way on").toBeGreaterThan(30);
   expect(await page.evaluate(() => [...document.querySelectorAll(".ascii-dg-wrap *")].flatMap((e) => e.getAnimations()).length)).toBe(0);
 });
 

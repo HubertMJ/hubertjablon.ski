@@ -16,7 +16,6 @@
 import { pick, type Over } from "./grid";
 import { fromSvg, wrap, type Drawing } from "./svg";
 import { mountGrid } from "./tui";
-import { mountOrb } from "./orb";
 
 import { KEY } from "./prepaint";
 
@@ -140,7 +139,7 @@ const cleanups: (() => void)[] = [];
  * the font size of its cell, so every drawn character is one cell there too; the boxes the grid frames
  * (tui.ts), if this module is to lay the grid out with the mode; and whether this module draws the
  * field behind the page (a page on a grid draws its own in CSS). */
-let cellFont: number | null = null, gridBoxes: string | null = null, wantField = true, orbHost: string | null = null;
+let cellFont: number | null = null, gridBoxes: string | null = null, wantField = true, extras: ((still: boolean) => () => void) | null = null;
 
 /** The slow field of characters behind the page, gone again with the mode. */
 function mountField(still: boolean): void {
@@ -172,9 +171,8 @@ function mount(): void {
   const still = calm();
   if (wantField) mountField(still);
   if (gridBoxes) cleanups.push(mountGrid(gridBoxes));
-  // The hero's centrepiece (orb.ts), in the element named for it.
-  const orbIn = orbHost ? document.querySelector<HTMLElement>(orbHost) : null;
-  if (orbIn) cleanups.push(mountOrb(orbIn, still));
+  // What the page adds of its own in the mode (the landing page's shell in the hero), gone with it.
+  if (extras) cleanups.push(extras(still));
 
   // The banner over the page's title.
   const h1 = document.querySelector("main h1");
@@ -635,14 +633,14 @@ function set(on: boolean, announce = true): void {
 /** Wire the hidden switch, and mount the mode if the page opened in it. `title` is the banner's text
  * (none: no banner). `cell` says the page is laid out on a character grid of that font size; `grid`
  * names the boxes to frame on it when the mode is on (a page always in the mode lays its grid out
- * itself); `background: false` leaves out the field behind the page; `orb` names the element the
- * hero's centrepiece (orb.ts) goes in. */
-export function setupAscii(title: string, opts: { cell?: number; grid?: string; background?: boolean; orb?: string } = {}): void {
+ * itself); `background: false` leaves out the field behind the page; `extras` mounts what the page adds
+ * of its own in the mode (the landing page's shell in the hero) and returns what takes it away. */
+export function setupAscii(title: string, opts: { cell?: number; grid?: string; background?: boolean; extras?: (still: boolean) => () => void } = {}): void {
   banner = title;
   cellFont = opts.cell ?? null;
   gridBoxes = opts.grid ?? null;
   wantField = opts.background ?? true;
-  orbHost = opts.orb ?? null;
+  extras = opts.extras ?? null;
   let typed = "";
   addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement | null;

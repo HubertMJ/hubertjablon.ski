@@ -1,4 +1,4 @@
-// The hero's centrepiece in ASCII mode: the cluster as a lit, slowly turning geodesic shell, drawn
+// The landing page's centrepiece in ASCII mode (mounted by landing.ts as the mode's extras): the cluster as a lit, slowly turning geodesic shell, drawn
 // in characters on the page's own cell grid (play.core's way: a small grid rebuilt from maths every
 // frame, 30 a second, text in a <pre>). An icosphere of 80 facets and 42 nodes, lit from where the
 // pointer is (or by a light that circles it slowly, where there is no pointer), each facet's
@@ -17,7 +17,8 @@
 // text nodes rewritten (one per colour, so there is no span churn); the packet over the page is
 // eight spans the compositor moves. Nothing while off screen, in a hidden tab, paused by the
 // visitor, or under reduced motion (one still frame then). No canvas, no WebGL, no HTML strings,
-// no inline styles but the sizes and positions set through CSSOM.
+// no inline styles but the sizes and positions set through CSSOM. The grid itself is src/ascii/tui.css;
+// this file and terminal.css are the landing page's own, not copied to the other repositories.
 
 const FPS = 30;
 const CELL_W = 8, ROW_H = 16;

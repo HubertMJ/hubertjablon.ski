@@ -50,12 +50,13 @@ export function measure(): void {
 export const fontReady = (): Promise<unknown> =>
   typeof document.fonts?.load === "function" ? Promise.all([document.fonts.load(`${CELL}px LabMono`), document.fonts.load(`700 ${CELL}px LabMono`)]).catch(() => undefined) : Promise.resolve();
 
-/** A frame of box-drawing characters round `el`, its title (data-title) on the top edge, redrawn when
- * its size changes. Returns what takes it away again. */
+/** A frame of box-drawing characters round `el` (marked .tui-box for the stylesheet), its title
+ * (data-title) on the top edge, redrawn when its size changes. Returns what takes it away again. */
 export function frame(el: HTMLElement): () => void {
   const pre = document.createElement("pre");
   pre.className = "box__frame";
   pre.setAttribute("aria-hidden", "true");
+  el.classList.add("tui-box");
   el.prepend(pre);
   const draw = (): void => {
     const cols = Math.round(el.offsetWidth / CELL_PX), rows = Math.round(el.offsetHeight / ROW_PX);
@@ -74,7 +75,7 @@ export function frame(el: HTMLElement): () => void {
   draw();
   const ro = new ResizeObserver(draw);
   ro.observe(el);
-  return () => { ro.disconnect(); pre.remove(); };
+  return () => { ro.disconnect(); pre.remove(); el.classList.remove("tui-box"); };
 }
 
 /** The grid for a page that turns the mode on and off: the columns now and on a change of width, the

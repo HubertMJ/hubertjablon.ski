@@ -150,6 +150,7 @@ test("under reduced motion it is one still frame, lit, with the answered node an
   expect(await orbFrames(page), "no frame drawn since").toBe(n);
   expect(n).toBeLessThanOrEqual(2);
   await expect(page.locator(".ascii-orb__respond")).not.toHaveText("");
+  await expect(page.locator(".ascii-orb__cap .on")).toHaveText(/record/);
   await expect(page.locator(".ascii-orb__log")).toContainText("falco");
   await expect(page.locator(".ascii-orb__log")).toContainText("talon");
   await expect(page.locator(".ascii-orb__log")).toContainText("siem");
@@ -204,6 +205,21 @@ test("the ring runs out from the node hit, the cut follows the edges' directions
   expect(await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target === document.body).every((a) => a.playState === "running"))).toBe(true);
 });
 
+test("a click during a round is kept for the next, and a second click gives a second pod", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "the desktop profile");
+  await openOrb(page);
+  await page.waitForTimeout(2200);
+  const box = (await page.locator(".ascii-orb__scene").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.waitForTimeout(1200);
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.55);
+  await expect(page.locator(".ascii-orb__log")).toContainText(/target-[0-9a-f]{4}/, { timeout: 5000 });
+  const first = (await page.locator(".ascii-orb__log").textContent())!.match(/target-([0-9a-f]{4})/)![1];
+  // The second round follows the first at once, with a pod of its own.
+  await expect.poll(async () => (await page.locator(".ascii-orb__log").textContent())!.match(/target-([0-9a-f]{4})/)?.[1], { timeout: 12000 }).not.toBe(first);
+});
+
 test("a click plays the attack: the words light in order, the SIEM's line is typed, and the link leads to the cluster", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -224,8 +240,8 @@ test("a click plays the attack: the words light in order, the SIEM's line is typ
   }
   expect(seen, "the phases in order").toEqual(["ascii-orb__cap-0", "ascii-orb__cap-1", "ascii-orb__cap-2", "ascii-orb__cap-3"]);
   const log = await page.locator(".ascii-orb__log").textContent();
-  expect(log).toMatch(/\d\d:\d\d:\d\d +falco +(Terminal )?shell in container/);
-  expect(log).toMatch(/talon +(terminate target-[0-9a-f]{4} → target-[0-9a-f]{4} up|pod terminated)/);
+  expect(log).toMatch(/\d\d:\d\d:\d\d +falco +(Terminal shell in container +pod\/target-[0-9a-f]{4}|shell +target-[0-9a-f]{4})/);
+  expect(log).toMatch(/talon +(terminate target-[0-9a-f]{4} → target-[0-9a-f]{4} up|[0-9a-f]{4} → [0-9a-f]{4} up)/);
   expect(log).toMatch(/siem +(3 events )?indexed ✓/);
   // The packet over the page is gone once it has arrived.
   expect(await page.locator(".ascii-orb__shot span:not([hidden])").count()).toBe(0);

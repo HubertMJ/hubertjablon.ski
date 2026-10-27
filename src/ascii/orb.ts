@@ -69,7 +69,7 @@ const STEPS = [0, 0.2, 0.45, 0.75, 0.9];
 const AMBIENT = 0.03, DIFFUSE = 0.74, GAMMA = 1.5, SHINE = 48, SPECULAR = 0.3;
 /** A cell's brightness: this much its facet's, the rest smooth between the facet's corners; then
  * a little ordered dither, so a facet is not one run of one character. */
-const FLAT = 0.4, DITHER = [[-0.05, 0.02], [0.05, -0.02]];
+const FLAT = 0.4, DITHER = [[-0.025, 0.01], [0.025, -0.01]];
 /** The depth from which a node or an edge counts as on the near side. */
 const NEAR = 0.05;
 /** How fast the light eases to where it is wanted: at rest, and while it turns to an attack. */
@@ -78,18 +78,18 @@ const EASE = 0.08, EASE_TURN = 0.2;
 /** The caption's segments (the first a link to the live cluster) and the short form for a narrow shell. */
 const CAPTION = { wide: ["attack it", "falco ▸ detect", "talon ▸ respond", "siem ▸ record"], narrow: ["attack it", "detect", "respond", "record"] };
 /** Between the segments: two spaces; where the row is shorter, a dot. */
-const capGap = (w: number): string => (w >= 64 ? "  " : w >= 48 ? " · " : "·");
+const capGap = (w: number): string => (w >= 64 ? "  " : w >= 42 ? " · " : "·");
 const REAL = { wide: "attack it for real →", narrow: "for real →" };
 /** The SIEM's lines, one a source, typed as the phases happen; `{t}` the clock, `{p}` the pod hit, `{q}` the one scheduled for it. */
 const LOG = {
   wide: ["{t}  falco  Terminal shell in container  pod/target-{p}", "{t}  talon  terminate target-{p} → target-{q} up", "{t}  siem   3 events indexed ✓"],
-  narrow: ["{t} falco  shell in container", "{t} talon  pod terminated", "{t} siem   indexed ✓"],
+  narrow: ["{t} falco  shell  target-{p}", "{t} talon  {p} → {q} up", "{t} siem   indexed ✓"],
 };
 const TYPE_CPS = 60;
 
 /** The attack's phases, in seconds from the packet's arrival (its flight before that takes as long
  * as the way is: FLIGHT_CPS cells a second, within FLIGHT_MIN and FLIGHT_MAX). */
-const FLIGHT_CPS = 50, FLIGHT_MIN = 0.5, FLIGHT_MAX = 1.1;
+const FLIGHT_CPS = 50, FLIGHT_MIN = 0.5, FLIGHT_MAX = 1.6;
 const T_HIT = 0.35; // the node and its facets red
 const T_SPREAD = T_HIT + 0.35; // the threat along the node's edges
 const T_RING = T_SPREAD + 1.0; // the ring over the surface, the red staying under it
@@ -98,7 +98,7 @@ const T_CUT = T_WIPE + 0.6; // the × held
 const T_BACK = T_CUT + 0.9; // a new node, green, its pulse contracting, its edges growing back
 const T_END = T_BACK + 1.6; // the log's last line typed
 const REST = 8; // the log held after, and the link saying where the real one is
-const RING_REACH = Math.PI * 0.62, RING_WIDTH = 0.1, RING_BAND = 0.45;
+const RING_REACH = Math.PI * 0.62, RING_WIDTH = 0.06, RING_BAND = 0.25;
 /** The packet over the page: its cells behind the head, head first (the head and the next are
  * dots; the rest take the line's glyph). */
 const TRAIL = 8;
@@ -182,7 +182,9 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
   const light: V3 = [-0.6, 0.55, 0.42];
   const want: V3 = [...light] as V3;
   let pointer: [number, number] | null = null; // the pointer's last place, client px
-  let hit: Hit | null = null, nextHit = 1.6, shown = -1, real = 0;
+  let hit: Hit | null = null, nextHit = 5, shown = -1, real = 0, over = false;
+  // A click while a round is under way: the next round, the moment this one is over.
+  let pending: { node: number; from?: [number, number] } | null = null;
   // The SIEM's lines being typed: each from when its phase began.
   const typing: ({ at: number; full: string } | null)[] = [null, null, null];
   // Rotated vertices, their projections, the facets' normals and brightness, this frame.
@@ -226,9 +228,9 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     // The light: it turns to an attack as the packet flies and stays on it until the pod is back;
     // otherwise it eases to where the pointer is, or circles slowly on its own.
     const turning = hit !== null && phase < T_BACK;
-    if (turning) { want[0] = rv[n][0] * 0.6 - 0.25; want[1] = rv[n][1] * 0.6 + 0.35; want[2] = 0.5; }
+    if (turning) { want[0] = rv[n][0] * 0.6 - 0.25; want[1] = rv[n][1] * 0.6 + 0.35; want[2] = 0.6; }
     else if (pointer) aim(pointer[0], pointer[1]);
-    else { want[0] = Math.cos(sec * 0.3) * 0.9 - 0.2; want[1] = 0.55 + Math.sin(sec * 0.3) * 0.35; want[2] = 0.42; }
+    else { want[0] = Math.cos(sec * 0.3) * 0.7 - 0.1; want[1] = 0.45 + Math.sin(sec * 0.3) * 0.3; want[2] = 0.7; }
     const ease = turning && phase < T_HIT ? EASE_TURN : EASE;
     for (let i = 0; i < 3; i++) light[i] += (want[i] - light[i]) * ease;
     const L = norm(light);
@@ -325,9 +327,14 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
       if (z < 0) { if (layerOf(k) < 0) buf[LI.far][k] = NODE_FAR; continue; }
       clear(k);
       if (i === n && phase >= 0 && phase < T_RING) buf[LI.attack][k] = NODE;
-      else if (i === n && phase >= T_RING && phase < T_CUT) buf[LI.attack][k] = CROSS;
-      else if (i === n && phase >= T_CUT && phase < T_END + REST) buf[LI.respond][k] = NODE;
-      else buf[z > 0.5 ? LI.g4 : LI.g2][k] = z > 0.5 && !spot ? NODE : NODE_FAR;
+      else if (i === n && phase >= T_RING && phase < T_CUT) {
+        buf[LI.attack][k] = CROSS;
+        // The kill, for a moment, bigger than a cell: the cells round the × red too.
+        if (phase < T_RING + 0.25) for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0], [0, -2], [0, 2]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < H && cc >= 0 && cc < W) { clear(rr * W + cc); buf[LI.attack][rr * W + cc] = 1; } }
+      } else if (i === n && phase >= T_CUT && phase < T_END + REST) buf[LI.respond][k] = NODE;
+      // A lit node is a full dot in a bright green; one in the shadow is hollow, in the wire's colour.
+      else if (vi[i] >= STEPS[2] && !spot) buf[vi[i] >= STEPS[4] ? LI.g4 : LI.g3][k] = NODE;
+      else buf[vi[i] >= STEPS[2] ? LI.g2 : LI.wire][k] = NODE_FAR;
     }
     // The traffic: each packet along its edge, and on to the next from the node it reaches; shown
     // on the near side only, so it seems to come round from behind. Not while the cluster answers.
@@ -369,7 +376,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
         shotCells.forEach((s, i) => {
           const kk = k - i / cells;
           if (kk < 0 || kk > 1) { if (!s.hidden) s.hidden = true; return; }
-          const x = Math.floor((fx + dx * kk) / CELL_W) * CELL_W, y = Math.floor((fy + dy * kk) / ROW_H) * ROW_H;
+          const x = rect.left + Math.floor((fx + dx * kk - rect.left) / CELL_W) * CELL_W, y = rect.top + Math.floor((fy + dy * kk - rect.top) / ROW_H) * ROW_H;
           const ch = i === 0 ? "●" : i === 1 ? "∙" : g;
           if (s.textContent !== ch) s.textContent = ch;
           s.style.setProperty("transform", `translate(${x}px, ${y}px)`);
@@ -379,9 +386,9 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
         for (const s of shotCells) if (!s.hidden) s.hidden = true;
       }
       if (phase >= T_SPREAD && phase < T_RING) {
-        // The ring: over the near side from the node, its front the ramp's top in amber, a
-        // two-step tail, then a band of the surface's own characters in amber; on every near cell
-        // (a dark facet gets a : at least), not at the limb, so it never traces the outline.
+        // The ring: over the near side from the node, its front the ramp's top in amber, then %,
+        // then a short band of the surface's own characters in amber; on every near cell (a dark
+        // facet gets a · at least), not at the limb, so it never traces the outline.
         const k = (phase - T_SPREAD) / (T_RING - T_SPREAD);
         const front = k * RING_REACH;
         for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
@@ -393,7 +400,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
           const behind = front - angle(p, rv[n]);
           if (behind < 0 || behind > RING_BAND) continue;
           const own = l < 0 ? 0 : buf[l][i];
-          const g = own >= DIAG_UP ? own : behind <= RING_WIDTH ? RAMP_TOP : behind <= RING_WIDTH * 2 ? RAMP_TOP - 1 : behind <= RING_WIDTH * 3 ? RAMP_TOP - 3 : Math.max(2, own);
+          const g = own >= DIAG_UP ? own : behind <= RING_WIDTH ? RAMP_TOP : behind <= RING_WIDTH * 2 ? RAMP_TOP - 1 : Math.max(1, own);
           clear(i);
           buf[LI.detect][i] = g;
         }
@@ -413,7 +420,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
           buf[LI.respond][i] = own >= DIAG_UP ? own : Math.max(own, RAMP_LIT);
         }
       }
-      if (phase >= T_END) { hit = null; real = sec + REST; }
+      if (phase >= T_END) { hit = null; real = sec + REST; if (pending) { attack(pending.node, pending.from); pending = null; } }
     }
     // The caption: the phase's word lit; the SIEM's lines typed as detection, response and the
     // record happen; after a round the link says where the real one is, for a while.
@@ -447,15 +454,15 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
       (pres[l].firstChild as Text).data = out;
     }
     // The next attack of its own: on a node facing the viewer, from the visitor's side.
-    if (!hit && !still && sec >= nextHit) attack(null);
+    if (!hit && !still && sec >= nextHit && !over) attack(null);
   }
 
   /** Where the light is wanted for a pointer at client (x, y): never from straight ahead, so the
    * terminator stays on the near side and the shell keeps its depth. */
   function aim(x: number, y: number): void {
-    want[0] = Math.max(-1.3, Math.min(1.3, ((x - (rect.left + rect.width / 2)) / rect.width) * 1.6));
-    want[1] = Math.max(-1.1, Math.min(1.1, ((rect.top + rect.height / 2 - y) / rect.height) * 1.6));
-    want[2] = 0.4;
+    want[0] = Math.tanh(((x - (rect.left + rect.width / 2)) / rect.width) * 1.6) * 0.8;
+    want[1] = Math.tanh(((rect.top + rect.height / 2 - y) / rect.height) * 1.6) * 0.6 + 0.2;
+    want[2] = 0.7;
   }
 
   /** An attack on `node` (or on a node facing the viewer, at random), its packet from `from` in
@@ -528,9 +535,10 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     raf = requestAnimationFrame(tick);
   }
   const start = (): void => { if (!raf && on && seen && !held && !document.hidden) raf = requestAnimationFrame(tick); };
-  const io = new IntersectionObserver((es) => { seen = es.some((e) => e.isIntersecting); if (seen) start(); });
+  const hideShot = (): void => { for (const s of shotCells) if (!s.hidden) s.hidden = true; };
+  const io = new IntersectionObserver((es) => { seen = es.some((e) => e.isIntersecting); if (seen) start(); else hideShot(); });
   io.observe(el);
-  const onVisible = (): void => start();
+  const onVisible = (): void => { if (document.hidden) hideShot(); else start(); };
   document.addEventListener("visibilitychange", onVisible);
   // The pause control: the visitor's own, over and above reduced motion. Time stands still with
   // it, and so does the field behind the page (terminal.css, html.ascii-held).
@@ -555,7 +563,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
   // the shell's edge along its way in, so the shot is seen to come; on a touch screen from the
   // caption's link.
   const onClick = (e: MouseEvent): void => {
-    if (still || hit) return;
+    if (still) return;
     place();
     const c = ((e.clientX - rect.left) / rect.width) * W, r = ((e.clientY - rect.top) / rect.height) * H;
     let best = -1, bd = 9;
@@ -570,8 +578,10 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
       const out = Math.max(0, 28 - d) + d;
       from = [cxp + (dx / d) * out, cyp + (dy / d) * out];
     }
-    attack(best, from);
+    if (hit) pending = { node: best, from }; else attack(best, from);
   };
+  scene.addEventListener("pointerenter", () => { over = true; });
+  scene.addEventListener("pointerleave", () => { over = false; });
   addEventListener("pointermove", onMove, { passive: true });
   scene.addEventListener("click", onClick);
   addEventListener("scroll", place, { passive: true });
@@ -587,7 +597,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     hit = null;
     typing.fill(null);
     LOG[form].forEach((l, j) => { logLines[j].textContent = l.replace("{t}", clock(new Date())).replace(/\{p\}/g, pod).replace("{q}", next); });
-    capSpans.forEach((s, i) => s.classList.toggle("on", i === 2));
+    capSpans.forEach((s, i) => s.classList.toggle("on", i === 3));
   };
   let width = innerWidth;
   const onResize = (): void => { if (innerWidth === width) return; width = innerWidth; size(); if (still) stillFrame(); };

@@ -132,7 +132,7 @@ html.ascii .hero .wrap { position: relative; display: flex; flex-direction: colu
 .ascii-orb__shot span { position: absolute; left: 0; top: 0; display: block; width: var(--cw); line-height: var(--row); text-align: center; color: var(--attack); will-change: transform; }
 .ascii-orb__shot span[hidden] { display: none; }
 .ascii-orb__shot-head { font-weight: 700; }
-.ascii-orb__shot-tail { color: #a8463e; }
+.ascii-orb__shot .ascii-orb__shot-tail { color: #a8463e; }
 
 /* ---------- sections, boxes ---------- */
 html.ascii .section { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); border: 0; }

@@ -155,10 +155,11 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     // Beside the hero's words (74 columns with their gap) when at least 48 columns are left to the
     // viewport's edge, eight of them kept clear; the shell takes up to 64. Below the words
     // otherwise, and small there: on a phone the shell is an aside to the words, not the page's
-    // headline, so it keeps to 32 columns (16 rows) however wide the measure.
+    // headline, so it keeps to 32 columns (16 rows) however wide the measure, and to 24 (12 rows)
+    // on a phone's measure.
     const room = total - left - 74 - 8;
     side = room >= 48;
-    W = side ? Math.min(64, room) : Math.min(32, cols);
+    W = side ? Math.min(64, room) : Math.min(cols < 60 ? 24 : 32, cols);
     W -= W % 2;
     H = W / 2;
     R = (H - 2) / 2;

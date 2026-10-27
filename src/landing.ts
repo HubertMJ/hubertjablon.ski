@@ -19,8 +19,9 @@ addEventListener("hashchange", toCluster);
 document.documentElement.classList.add("js");
 setupThemeToggle();
 // ASCII mode here is a TUI on one character grid (src/terminal): the name is the h1, set large, no
-// banner; the field behind the page is the stylesheet's; the cards and the figure get frames.
-setupAscii("", { cell: CELL, background: false, grid: ".card, .entry-figure" });
+// banner; the field behind the page is the stylesheet's; the cards and the figure get frames; the
+// hero holds the cluster, lit and turning, beside the name.
+setupAscii("", { cell: CELL, background: false, grid: ".card, .entry-figure", orb: ".hero .wrap" });
 // "The way in": pointing at a box, tapping or focusing it shows its details under the drawing.
 mountNodePanels();
 // A greeting for whoever opens the console.

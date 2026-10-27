@@ -54,6 +54,8 @@ html.ascii body::after { background-image: url("./field-shade.svg"); animation: 
 @keyframes field-far { to { transform: translate(-256px, -256px); } }
 @keyframes field-breathe { from { opacity: 0.45; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html.ascii body::before, html.ascii body::after { animation: none; } }
+/* Paused by the visitor (the shell's control, src/ascii/orb.ts): the field stands still too. */
+html.ascii.ascii-held body::before, html.ascii.ascii-held body::after { animation-play-state: paused; }
 
 /* ---------- the header: one row, two on a phone ---------- */
 html.ascii .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border: 0; backdrop-filter: none; }
@@ -84,6 +86,53 @@ html.ascii h1 { font-size: calc(var(--cell) * 3); line-height: calc(3 * var(--ro
 html.ascii h1::before { content: none; }
 @media (max-width: 760px) { html.ascii h1 { font-size: calc(var(--cell) * 2); line-height: calc(2 * var(--row)); } }
 html.ascii .hero__lead { max-width: calc(72 * var(--cw)); color: var(--text); }
+
+/* ---------- the cluster, lit and turning (src/ascii/orb.ts) ---------- */
+/* Beside the words on a wide screen, at column 74 of the measure, as tall as the shell with its
+ * caption and log; the words sit at its vertical middle. Under them on a narrow screen. The scene
+ * is one <pre> a colour over the same cells; under it the caption (the link to the live cluster,
+ * the phases' words, the pause control at the row's end) and the SIEM's three lines. The packet
+ * over the page is a fixed layer of eight cells the compositor moves. The sizes come from the
+ * script, in cells. */
+html.ascii .hero .wrap { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--orb-rows, 0) * var(--row)); }
+.ascii-orb { position: relative; width: var(--orb-w); margin: var(--row) 0 0; user-select: none; -webkit-user-select: none; }
+.ascii-orb--side { position: absolute; top: 0; left: calc(74 * var(--cw)); margin: 0; }
+.ascii-orb__scene { position: relative; height: var(--orb-h); cursor: crosshair; contain: strict; }
+.ascii-orb--still .ascii-orb__scene { cursor: default; }
+.ascii-orb__l { position: absolute; left: 0; top: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; pointer-events: none; }
+.ascii-orb__far { color: #323f36; }
+.ascii-orb__wire { color: #4a5a4f; }
+.ascii-orb__g0 { color: #2f4a35; }
+.ascii-orb__g1 { color: #4f8a5c; }
+.ascii-orb__g2 { color: var(--accent); }
+.ascii-orb__g3 { color: #b5f0bf; }
+.ascii-orb__g4 { color: #e8fbe9; }
+.ascii-orb__entry { color: var(--role-entry); font-weight: 700; }
+.ascii-orb__attack { color: var(--attack); font-weight: 700; }
+.ascii-orb__threat { color: #a8463e; }
+.ascii-orb__detect { color: var(--detect); }
+.ascii-orb__respond { color: #b5f0bf; font-weight: 700; }
+/* The caption: a row of the phases, the first the link; the pause control at its end. */
+.ascii-orb__cap { display: flex; margin: 0; padding-left: calc(2 * var(--cw)); color: var(--text-faint); white-space: pre; overflow: hidden; }
+.ascii-orb__cap .on { font-weight: 700; }
+.ascii-orb__cap--real :is(.ascii-orb__gap, .ascii-orb__cap-1, .ascii-orb__cap-2, .ascii-orb__cap-3) { display: none; }
+.ascii-orb__cap .ascii-orb__cap-0 { color: var(--accent); }
+.ascii-orb__cap .ascii-orb__cap-0.on { color: var(--attack); }
+.ascii-orb__cap .ascii-orb__cap-1.on { color: var(--detect); }
+.ascii-orb__cap .ascii-orb__cap-2.on, .ascii-orb__cap .ascii-orb__cap-3.on { color: var(--respond); }
+.ascii-orb__pause { margin: 0 0 0 auto; padding: 0; border: 0; background: none; font: inherit; color: var(--text-faint); cursor: pointer; }
+.ascii-orb__pause::before { content: "["; } .ascii-orb__pause::after { content: "]"; }
+.ascii-orb__pause:hover, .ascii-orb__pause:focus-visible { color: var(--accent-ink); background: var(--accent); outline: none; }
+.ascii-orb__pause[hidden] { display: none; }
+/* The SIEM's lines, typed as the phases happen, dimmed once the round is over. */
+.ascii-orb__log { margin: 0; padding-left: calc(2 * var(--cw)); height: calc(3 * var(--row)); font: inherit; line-height: var(--row); color: var(--text-muted); white-space: pre; overflow: hidden; }
+.ascii-orb__log--dim { color: var(--text-faint); }
+/* The packet over the page: its cells on the page's grid, red, the head bold. */
+.ascii-orb__shot { position: fixed; inset: 0; z-index: 20; pointer-events: none; contain: strict; }
+.ascii-orb__shot span { position: absolute; left: 0; top: 0; display: block; width: var(--cw); line-height: var(--row); text-align: center; color: var(--attack); will-change: transform; }
+.ascii-orb__shot span[hidden] { display: none; }
+.ascii-orb__shot-head { font-weight: 700; }
+.ascii-orb__shot-tail { color: #a8463e; }
 
 /* ---------- sections, boxes ---------- */
 html.ascii .section { padding-block: calc(2 * var(--row)) calc(3 * var(--row)); border: 0; }

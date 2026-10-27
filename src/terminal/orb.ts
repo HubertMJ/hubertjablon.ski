@@ -154,16 +154,20 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     const left = parseInt(cs.getPropertyValue("--left")) || 0, cols = parseInt(cs.getPropertyValue("--cols")) || 40;
     // Beside the hero's words (74 columns with their gap) when at least 48 columns are left to the
     // viewport's edge, eight of them kept clear; the shell takes up to 64. Below the words
-    // otherwise, as wide as the measure.
+    // otherwise, and small there: on a phone the shell is an aside to the words, not the page's
+    // headline, so it keeps to 32 columns (16 rows) however wide the measure.
     const room = total - left - 74 - 8;
     side = room >= 48;
-    W = side ? Math.min(64, room) : Math.min(64, cols);
+    W = side ? Math.min(64, room) : Math.min(32, cols);
     W -= W % 2;
     H = W / 2;
     R = (H - 2) / 2;
     form = W >= 64 ? "wide" : "narrow";
     el.classList.toggle("ascii-orb--side", side);
-    el.style.setProperty("--orb-w", `${W * CELL_W}px`);
+    // The caption keeps its row under a small shell: the box as wide as the caption needs (40
+    // columns, never more than the measure), the scene its own W.
+    el.style.setProperty("--orb-w", `${(side ? W : Math.min(cols, Math.max(W, 40))) * CELL_W}px`);
+    el.style.setProperty("--orb-sw", `${W * CELL_W}px`);
     el.style.setProperty("--orb-h", `${H * ROW_H}px`);
     host.style.setProperty("--orb-rows", side ? String(H + 4) : "0");
     buf.length = 0;

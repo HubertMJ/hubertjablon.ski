@@ -21,7 +21,7 @@ html.ascii .hero__lead { max-width: calc(72 * var(--cw)); color: var(--text); }
 html.ascii .hero .wrap { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--orb-rows, 0) * var(--row)); }
 .ascii-orb { position: relative; width: var(--orb-w); margin: var(--row) 0 0; user-select: none; -webkit-user-select: none; }
 .ascii-orb--side { position: absolute; top: 0; left: calc(74 * var(--cw)); margin: 0; }
-.ascii-orb__scene { position: relative; height: var(--orb-h); cursor: crosshair; contain: strict; }
+.ascii-orb__scene { position: relative; width: var(--orb-sw, 100%); height: var(--orb-h); cursor: crosshair; contain: strict; }
 .ascii-orb--still .ascii-orb__scene { cursor: default; }
 .ascii-orb__l { position: absolute; left: 0; top: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; pointer-events: none; }
 .ascii-orb__far { color: #323f36; }

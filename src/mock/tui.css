@@ -97,8 +97,8 @@ html.ascii .entry-figure { width: calc(var(--fig) * var(--cw)); max-width: 100%;
 @media (max-width: 760px) { .entry-figure { padding-inline: var(--cw); } }
 .entry-figure figcaption { margin-top: var(--row); max-width: calc(92 * var(--cw)); }
 .entry-map--wide { display: none; }
-/* The wide drawing needs its 144 columns; narrower than that (a phone, in landscape too) the tall one shows. */
-@media (min-width: 1200px) { .entry-map--wide { display: block; } .entry-map--narrow { display: none; } }
+/* The wide drawing needs its 154 columns; narrower than that (a phone, in landscape too) the tall one shows. */
+@media (min-width: 1280px) { .entry-map--wide { display: block; } .entry-map--narrow { display: none; } }
 /* The drawing and its popup, without the landing page's glow, on the page's own row. */
 .ascii-dg-wrap { margin-inline: auto; }
 .ascii-dg, .ascii-dg-fx, .ascii-tip, .ascii-banner { line-height: 16px; }

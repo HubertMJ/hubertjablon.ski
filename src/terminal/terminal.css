@@ -63,9 +63,9 @@ html.ascii .hero .wrap { position: relative; display: flex; flex-direction: colu
  * the figure's columns, centred on the measure's axis by its own whole-cell offset. */
 html.ascii .entry-figure { width: calc(var(--fig) * var(--cw)); max-width: none; margin: var(--row) 0 0 calc((var(--fig-left) - var(--left)) * var(--cw)); }
 html.ascii .entry-figure figcaption { margin-top: var(--row); max-width: calc(92 * var(--cw)); }
-/* The wide drawing needs its 144 columns; narrower than that (a phone, in landscape too) the tall one shows. */
+/* The wide drawing needs its 154 columns; narrower than that (a phone, in landscape too) the tall one shows. */
 html.ascii .entry-map--wide { display: none; }
-@media (min-width: 1200px) { html.ascii .entry-map--wide { display: block; } html.ascii .entry-map--narrow { display: none; } }
+@media (min-width: 1280px) { html.ascii .entry-map--wide { display: block; } html.ascii .entry-map--narrow { display: none; } }
 
 /* ---------- the cards ---------- */
 html.ascii .cards { display: grid; gap: var(--row) calc(2 * var(--cw)); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(44 * var(--cw))), 1fr)); }

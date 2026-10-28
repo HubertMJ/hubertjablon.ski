@@ -21,6 +21,8 @@
 // this file and terminal.css are the landing page's own, not copied to the other repositories.
 
 const FPS = 30;
+import { gridWidth } from "../ascii/tui";
+
 const CELL_W = 8, ROW_H = 16;
 
 // ---------- the icosphere: an icosahedron, each face split in four ----------
@@ -150,7 +152,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
   const place = (): void => { const b = scene.getBoundingClientRect(); rect = { left: b.left, top: b.top, width: b.width || 1, height: b.height || 1 }; };
   function size(): void {
     const cs = getComputedStyle(document.documentElement);
-    const total = Math.floor(document.documentElement.clientWidth / CELL_W);
+    const total = Math.floor(gridWidth() / CELL_W);
     const left = parseInt(cs.getPropertyValue("--left")) || 0, cols = parseInt(cs.getPropertyValue("--cols")) || 40;
     // Beside the hero's words (74 columns with their gap) when at least 48 columns are left to the
     // viewport's edge, eight of them kept clear; the shell takes up to 64. Below the words

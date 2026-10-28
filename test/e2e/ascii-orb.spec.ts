@@ -251,3 +251,15 @@ test("a click plays the attack: the words light in order, the SIEM's line is typ
   expect(Math.round(btn.x + btn.width), "the pause at the row's end").toBe(Math.round(row.x + row.width));
   expect(errors, "no error, no CSP or Trusted Types violation").toEqual([]);
 });
+
+test("a phone whose layout viewport is wider than its screen (iOS widening it for content) still gets the phone's columns", async ({ browser }) => {
+  // iOS Safari can lay a page out wider than the device when something overflows at first layout;
+  // the grid is measured against the screen, so it never takes that wider width as its own.
+  const ctx = await browser.newContext({ viewport: { width: 980, height: 1800 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto("/?ascii=1");
+  await page.waitForFunction(() => document.documentElement.classList.contains("ascii"));
+  const cols = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--cols")));
+  expect(cols, "columns from the 390 px screen, not the 980 px layout").toBeLessThanOrEqual(46);
+  await ctx.close();
+});

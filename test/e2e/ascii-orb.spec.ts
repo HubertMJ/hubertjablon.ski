@@ -18,9 +18,18 @@ async function openOrb(page: Page): Promise<void> {
   await expect(page.locator(".ascii-orb__g2")).not.toHaveText("");
 }
 
-test("the shell sits beside the name on a wide screen and under it on a narrow one, on the grid, never past the edge", async ({ page }) => {
+test("the shell sits beside the name on a wide screen, under it on a laptop, and is not shown on a phone", async ({ page }) => {
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
+    if (w < 768) {
+      await page.goto("/?ascii=1");
+      await page.waitForFunction(() => document.documentElement.classList.contains("ascii"));
+      await page.waitForTimeout(300);
+      const shown = await page.evaluate(() => { const o = document.querySelector<HTMLElement>(".ascii-orb"); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
+      expect(shown, `${w}: no shell on a phone`).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${w}: no horizontal overflow`).toBe(true);
+      continue;
+    }
     await openOrb(page);
     const l = await page.evaluate(() => {
       const orb = document.querySelector<HTMLElement>(".ascii-orb")!.getBoundingClientRect();
@@ -50,6 +59,7 @@ test("the shell sits beside the name on a wide screen and under it on a narrow o
 });
 
 test("it draws thirty frames a second on screen, none off screen, in a hidden tab, or paused", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) < 768, "no shell on a phone: the layout test asserts it is not shown there");
   await openOrb(page);
   await page.waitForTimeout(500);
   const a = await orbFrames(page);
@@ -125,6 +135,7 @@ test("a frame costs little on a desktop at 1920x1080, at rest and scrolling, wit
 });
 
 test("a frame costs little on a slow phone scrolling by touch, with no long task @mobile", async ({ page, browserName }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) < 768, "no shell on a phone: the layout test asserts it is not shown there");
   test.skip(browserName !== "chromium", "CPU throttling and touch input are CDP");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -139,6 +150,7 @@ test("a frame costs little on a slow phone scrolling by touch, with no long task
 });
 
 test("under reduced motion it is one still frame, lit, with the answered node and the SIEM's lines", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) < 768, "no shell on a phone: the layout test asserts it is not shown there");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openOrb(page);
   await page.waitForTimeout(600);
@@ -206,6 +218,7 @@ test("the ring runs out from the node hit, the cut follows the edges' directions
 });
 
 test("a click during a round is kept for the next, and a second click gives a second pod", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) < 768, "no shell on a phone: the layout test asserts it is not shown there");
   test.skip(test.info().project.name !== "desktop", "the desktop profile");
   await openOrb(page);
   await page.waitForTimeout(2200);
@@ -221,6 +234,7 @@ test("a click during a round is kept for the next, and a second click gives a se
 });
 
 test("a click plays the attack: the words light in order, the SIEM's line is typed, and the link leads to the cluster", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) < 768, "no shell on a phone: the layout test asserts it is not shown there");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });

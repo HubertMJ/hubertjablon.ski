@@ -167,6 +167,10 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     R = (H - 2) / 2;
     form = W >= 64 ? "wide" : "narrow";
     el.classList.toggle("ascii-orb--side", side);
+    // Not on a phone: under the words on a phone's measure it took the eye from what the page is
+    // about, so there it is not shown at all (the observer below then finds it off screen and draws
+    // nothing). A laptop too narrow for it beside the words still has it under them, small.
+    el.hidden = !side && cols < 60;
     // The caption keeps its row under a small shell: the box as wide as the caption needs (40
     // columns, never more than the measure), the scene its own W.
     el.style.setProperty("--orb-w", `${(side ? W : Math.min(cols, Math.max(W, 40))) * CELL_W}px`);

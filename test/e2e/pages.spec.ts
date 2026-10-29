@@ -306,7 +306,7 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   await expect(page.locator("html")).toHaveClass(/ascii/);
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toHaveCount(1);
-  await expect(dg).toContainText("Cloudflare edge");
+  await expect(dg).toContainText("Cloudflare");
   await expect(dg).toContainText("Detection lab");
   await expect(dg).toContainText("Work pages");
   // The name is the title itself, set large: no banner over it; the cards and the figure in frames.
@@ -321,8 +321,8 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
     await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
     const at = await dg.evaluate((pre) => {
       const lines = (pre.textContent ?? "").split("\n");
-      const r = lines.findIndex((l) => l.includes("Cloudflare edge"));
-      const c = lines[r].indexOf("Cloudflare edge") + 3;
+      const r = lines.findIndex((l) => l.includes("Cloudflare"));
+      const c = lines[r].indexOf("Cloudflare") + 3;
       const rect = pre.getBoundingClientRect();
       return { x: rect.left + ((c + 0.5) / [...lines[0]].length) * rect.width, y: rect.top + ((r + 0.5) / (lines.length - 1)) * rect.height };
     });

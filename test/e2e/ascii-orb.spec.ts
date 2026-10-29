@@ -38,7 +38,7 @@ test("the shell sits beside the name on a wide screen, under it on a laptop, and
       const lead = document.querySelector(".hero__lead")!.getBoundingClientRect();
       const cols = Math.max(...[...document.querySelectorAll(".ascii-orb__l")].flatMap((p) => (p.textContent ?? "").split("\n").map((r) => [...r].length)));
       const cap = document.querySelector(".ascii-orb__cap")!.getBoundingClientRect();
-      return { scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, side: document.querySelector(".ascii-orb")!.classList.contains("ascii-orb--side"),
+      return { col: Number(getComputedStyle(document.documentElement).getPropertyValue("--col")), scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, side: document.querySelector(".ascii-orb")!.classList.contains("ascii-orb--side"),
         left: orb.left, right: orb.right, top: orb.top, width: scene.width, height: scene.height, wrapLeft: wrap.left, leadBottom: lead.bottom, leadRight: lead.right, cols, capRight: cap.right, capScroll: document.querySelector(".ascii-orb__cap")!.scrollWidth, capWidth: cap.width };
     });
     expect(l.scrollW, `${w}: no horizontal overflow`).toBeLessThanOrEqual(l.clientW);
@@ -49,7 +49,7 @@ test("the shell sits beside the name on a wide screen, under it on a laptop, and
     expect(l.capScroll, `${w}: the caption fits its row`).toBeLessThanOrEqual(Math.round(l.capWidth) + 1);
     if (w >= 1440) {
       expect(l.side, `${w}: beside the name`).toBe(true);
-      expect(l.left, `${w}: at column 74 of the measure`).toBe(l.wrapLeft + 74 * 8);
+      expect(Math.round(l.right), `${w}: flush with the column's right edge`).toBe(l.wrapLeft + l.col * 8);
       expect(l.left, `${w}: clear of the words`).toBeGreaterThanOrEqual(l.leadRight);
     } else {
       expect(l.side, `${w}: under the words`).toBe(false);

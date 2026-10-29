@@ -153,20 +153,20 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
   function size(): void {
     const cs = getComputedStyle(document.documentElement);
     const total = Math.floor(gridWidth() / CELL_W);
-    const left = parseInt(cs.getPropertyValue("--left")) || 0, cols = parseInt(cs.getPropertyValue("--cols")) || 40;
-    // Beside the hero's words (74 columns with their gap) when at least 48 columns are left to the
-    // viewport's edge, eight of them kept clear; the shell takes up to 64. Below the words
-    // otherwise, and small there: on a phone the shell is an aside to the words, not the page's
+    const cols = parseInt(cs.getPropertyValue("--cols")) || 40;
+    // Beside the hero's words from 1440 px (180 cells: the column's 120 and room either side of it),
+    // 64 columns flush with the column's right edge, the words keeping to the rest less two of gap
+    // (terminal.css). Below the words otherwise, and small there: on a phone the shell is an aside to the words, not the page's
     // headline, so it keeps to 32 columns (16 rows) however wide the measure, and to 24 (12 rows)
     // on a phone's measure.
-    const room = total - left - 74 - 8;
-    side = room >= 48;
-    W = side ? Math.min(64, room) : Math.min(cols < 60 ? 24 : 32, cols);
+    side = total >= 180;
+    W = side ? 64 : Math.min(cols < 60 ? 24 : 32, cols);
     W -= W % 2;
     H = W / 2;
     R = (H - 2) / 2;
     form = W >= 64 ? "wide" : "narrow";
     el.classList.toggle("ascii-orb--side", side);
+    host.classList.toggle("ascii-orb-side", side);
     // Not on a phone: under the words on a phone's measure it took the eye from what the page is
     // about, so there it is not shown at all (the observer below then finds it off screen and draws
     // nothing). A laptop too narrow for it beside the words still has it under them, small.
@@ -177,6 +177,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     el.style.setProperty("--orb-sw", `${W * CELL_W}px`);
     el.style.setProperty("--orb-h", `${H * ROW_H}px`);
     host.style.setProperty("--orb-rows", side ? String(H + 4) : "0");
+    host.style.setProperty("--orb-cols", side ? String(W) : "0");
     buf.length = 0;
     for (let i = 0; i < LAYERS.length; i++) buf.push(new Uint8Array(W * H));
     const words = CAPTION[form], gap = capGap(W);
@@ -628,5 +629,7 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     el.remove();
     shot.remove();
     host.style.removeProperty("--orb-rows");
+    host.style.removeProperty("--orb-cols");
+    host.classList.remove("ascii-orb-side");
   };
 }

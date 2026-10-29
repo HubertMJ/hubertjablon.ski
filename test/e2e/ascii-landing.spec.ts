@@ -113,6 +113,18 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     expect(l.lefts.figure % 8, `${w}x${h}: figure on a cell`).toBe(0);
     expect(l.eyebrows.length).toBe(4);
     for (const e of l.eyebrows) { expect(e.close, `${w}x${h}: an eyebrow's closing bracket`).toMatch(/\]──/); expect(e.right, `${w}x${h}: an eyebrow on screen`).toBeLessThanOrEqual(w); }
+    // What I work with: in columns of 27 cells and two of gap on the grid, each item a row of its own
+    // (one row, or two where a name is longer than its column), every one as the page has it, in order.
+    const skills = await page.locator("#about .skills li").evaluateAll((els) => {
+      const x0 = els[0].parentElement!.getBoundingClientRect().left;
+      return els.map((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent, at: (r.left - x0) / 8, h: r.height, before: getComputedStyle(e, "::before").content }; });
+    });
+    expect(skills.map((x) => x.text), `${w}x${h}: the list as the page has it`).toEqual(["Kubernetes (k3s)", "SecureVisio", "SIEM correlation rules", "MITRE ATT&CK", "AI workflows & MCP", "REST API integrations", "Ansible", "GitHub Actions", "PowerShell", "Proxmox", "Grafana, Loki & VictoriaMetrics"]);
+    for (const x of skills) {
+      expect(x.at % 29, `${w}x${h}: ${x.text} at a column's start`).toBe(0);
+      expect(x.h, `${w}x${h}: ${x.text} on one row`).toBe(16);
+      expect(x.before, `${w}x${h}: ${x.text} marked`).toBe('"▸ "');
+    }
     // Straight: every drawn run at the cell's advance, frames the width of their boxes, text inside
     // them; then again with a node focused (its popup drawn too).
     expect(await straight(page), `${w}x${h}`).toEqual([]);

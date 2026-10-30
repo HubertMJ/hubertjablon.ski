@@ -248,7 +248,7 @@ test("packets ride the lines and boxes flash, the words stay, and the motion pau
   await expect.poll(() => page.locator(".ascii-dg-lit").count(), { timeout: 12000 }).toBeGreaterThan(0);
   // The packets' layer carries dots only; a flash carries its frame, never a letter nor a dot in place of a space.
   expect(await page.locator(".ascii-dg-pk:not([hidden])").first().evaluate((el) => (el.textContent ?? "").replace(/[●•·\s]/g, ""))).toBe("");
-  expect(await page.locator(".ascii-dg-lit").first().evaluate((el) => (el.textContent ?? "").replace(/[\s╔╗╚╝═║]/g, ""))).toBe("");
+  expect(await page.locator(".ascii-dg-lit").first().evaluate((el) => (el.textContent ?? "").replace(/[\s┌┐└┘─│├┤┬┴┼]/g, ""))).toBe("");
   // Letters and digits in the drawing, by position, read five times half a second apart: the same.
   const letters = (): Promise<string> => dg.evaluate((pre) => (pre.textContent ?? "").replace(/[^\p{L}\p{N}\n]/gu, " "));
   const first = await letters();
@@ -308,9 +308,9 @@ test("under reduced motion no packet rides and the route to this page stays lit"
   expect(await cells(".hot"), "hot line cells").toBeGreaterThan(10);
   expect(await cells(".on.b-site:not(.fill)"), "this site's frame on").toBeGreaterThan(10);
   expect(await cells(".on.b-path:not(.fill)"), "the boxes on the way on").toBeGreaterThan(30);
-  // A lit box is its frame doubled: no dot stands in for a space inside it, between its words or round them.
+  // A lit box is its own frame in its colour (not doubled, which read as a border, not a line): no dot stands in for a space inside it, between its words or round them.
   expect(await layer.evaluate((el) => [...(el.textContent ?? "")].filter((ch) => ch === "·").length), "dots in the lit layer").toBe(0);
-  expect(await layer.locator(".on").evaluateAll((es) => es.map((e) => e.textContent ?? "").join("").replace(/[╔╗╚╝═║]/g, "")), "a lit frame doubled").toBe("");
+  expect(await layer.locator(".on").evaluateAll((es) => es.map((e) => e.textContent ?? "").join("").replace(/[┌┐└┘─│├┤┬┴┼]/g, "")), "a lit frame, its lines only").toBe("");
   expect(await page.evaluate(() => [...document.querySelectorAll(".ascii-dg-wrap *")].flatMap((e) => e.getAnimations()).length)).toBe(0);
 });
 

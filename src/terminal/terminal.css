@@ -89,12 +89,15 @@ html.ascii .about__sub { margin: var(--row) 0; }
  * one on a phone, as wide as the phone's column); a longer name wraps under its own first letter. The
  * last item, alone on its row, takes two columns where there are two, so the longest name stays on
  * one line. */
-html.ascii .skills { display: grid; grid-template-columns: repeat(auto-fill, calc(27 * var(--cw))); gap: 0 calc(2 * var(--cw)); margin: 0; container-type: inline-size; }
-html.ascii .skills li { padding: 0 0 0 calc(2 * var(--cw)); text-indent: calc(-2 * var(--cw)); border: 0; background: none; color: var(--text); font-weight: 400; }
-html.ascii .skills li::before { content: "▸ "; color: var(--text-faint); }
+html.ascii .skills { display: grid; grid-template-columns: repeat(auto-fill, calc(25 * var(--cw))); gap: 0 calc(2 * var(--cw)); margin: 0; container-type: inline-size; }
+html.ascii .skills li { padding: 0 0 0 calc(2 * var(--cw)); text-indent: calc(-2 * var(--cw)); border: 0; background: none; color: var(--text); font-weight: 700; }
+html.ascii .skills li::before { content: "▸ "; color: var(--accent); }
 html.ascii .skills li::after { content: none; }
-@container (min-width: 448px) { html.ascii .skills li:last-child:nth-child(odd) { grid-column: span 2; } }
-@container (max-width: 447.98px) { html.ascii .skills li { width: 100cqw; } }
+/* The list is a box of its own, titled by its frame: the heading above it says it again, for a screen reader only. */
+html.ascii .about__sub#skills { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+html.ascii .skills.tui-box { margin-top: var(--row); }
+@container (min-width: 416px) { html.ascii .skills li:last-child { grid-column: span 2; } }
+@container (max-width: 415.98px) { html.ascii .skills li { width: 100cqw; } }
 /* Where else to find me: each profile a line of name and handle, with what is there under it. */
 html.ascii .elsewhere { position: relative; top: auto; }
 html.ascii .elsewhere__list { display: block; margin: 0; }

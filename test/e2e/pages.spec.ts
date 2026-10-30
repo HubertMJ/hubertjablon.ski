@@ -312,7 +312,7 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   // The name is the title itself, set large: no banner over it; the cards and the figure in frames.
   await expect(page.locator(".ascii-banner")).toHaveCount(0);
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(page.locator(".box__frame")).toHaveCount(7);
+  await expect(page.locator(".box__frame")).toHaveCount(8);
   // Sized once its font is in (a frame later at most).
   await expect.poll(() => dg.evaluate((el) => el.scrollWidth <= (el.parentElement as HTMLElement).clientWidth + 1)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -339,7 +339,7 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   // On a phone: five taps on the title turn it on, five more turn it off.
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator(".box__frame")).toHaveCount(7);
+  await expect(page.locator(".box__frame")).toHaveCount(8);
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
   await expect(page.locator(".box__frame")).toHaveCount(0);

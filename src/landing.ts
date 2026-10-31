@@ -24,6 +24,18 @@ setupThemeToggle();
 // hero holds the cluster, lit and turning, beside the name.
 const BOXES = ".card, .entry-figure, .skills";
 setupAscii("", { cell: CELL, background: false, grid: BOXES, extras: (still) => mountOrb(document.querySelector<HTMLElement>(".hero .wrap")!, still) });
+// The same shell in the normal look, in a card beside the words (owner decision 2026-10-31): mounted
+// while the mode is off, taken away the moment it comes on (setupAscii then mounts its own), and back
+// when it goes off again.
+const root = document.documentElement, slot = document.getElementById("hero-scene");
+let offOrb: (() => void) | null = null;
+const syncOrb = (): void => {
+  const want = !!slot && !root.classList.contains("ascii");
+  if (want && !offOrb) offOrb = mountOrb(slot, matchMedia("(prefers-reduced-motion: reduce)").matches, true);
+  else if (!want && offOrb) { offOrb(); offOrb = null; }
+};
+new MutationObserver(syncOrb).observe(root, { attributes: true, attributeFilter: ["class"] });
+syncOrb();
 // "The way in": pointing at a box, tapping or focusing it shows its details under the drawing.
 mountNodePanels();
 // A greeting for whoever opens the console.

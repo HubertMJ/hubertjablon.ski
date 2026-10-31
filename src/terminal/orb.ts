@@ -109,7 +109,8 @@ const TRAIL = 8;
 /** One attack: when the packet arrives, which node, and where it set out from (client px). */
 interface Hit { at: number; node: number; from: [number, number]; fly: number; pod: string; next: string }
 
-export function mountOrb(host: HTMLElement, still: boolean): () => void {
+/** `normal`: in the normal look (the mode off), in the hero's card (terminal.css), not on the grid. */
+export function mountOrb(host: HTMLElement, still: boolean, normal = false): () => void {
   const el = document.createElement("div");
   el.className = "ascii-orb";
   const scene = document.createElement("div");
@@ -159,8 +160,10 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     // (terminal.css). Below the words otherwise, and small there: on a phone the shell is an aside to the words, not the page's
     // headline, so it keeps to 32 columns (16 rows) however wide the measure, and to 24 (12 rows)
     // on a phone's measure.
-    side = total >= 180;
-    W = side ? 64 : Math.min(cols < 60 ? 24 : 32, cols);
+    side = !normal && total >= 180;
+    // In the normal look the stylesheet places the card, beside the words on a desktop and under them
+    // on a tablet, the shell 48 columns in both; not on a phone.
+    W = normal ? 48 : side ? 64 : Math.min(cols < 60 ? 24 : 32, cols);
     W -= W % 2;
     H = W / 2;
     R = (H - 2) / 2;
@@ -170,10 +173,10 @@ export function mountOrb(host: HTMLElement, still: boolean): () => void {
     // Not on a phone: under the words on a phone's measure it took the eye from what the page is
     // about, so there it is not shown at all (the observer below then finds it off screen and draws
     // nothing). A laptop too narrow for it beside the words still has it under them, small.
-    el.hidden = !side && cols < 60;
+    el.hidden = normal ? !matchMedia("(min-width: 760px)").matches : !side && cols < 60;
     // The caption keeps its row under a small shell: the box as wide as the caption needs (40
     // columns, never more than the measure), the scene its own W.
-    el.style.setProperty("--orb-w", `${(side ? W : Math.min(cols, Math.max(W, 40))) * CELL_W}px`);
+    el.style.setProperty("--orb-w", `${(side || normal ? W : Math.min(cols, Math.max(W, 40))) * CELL_W}px`);
     el.style.setProperty("--orb-sw", `${W * CELL_W}px`);
     el.style.setProperty("--orb-h", `${H * ROW_H}px`);
     host.style.setProperty("--orb-rows", side ? String(H + 4) : "0");

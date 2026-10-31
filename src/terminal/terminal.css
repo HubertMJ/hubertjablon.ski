@@ -114,25 +114,10 @@ html.ascii .elsewhere__handle::before { content: "· "; }
 html.ascii .elsewhere__list a:hover .elsewhere__handle { color: var(--text-faint); }
 html.ascii .elsewhere__what { order: 3; width: 100%; color: var(--text-muted); }
 
-/* ---------- the hybrid (a mock-up): the words read as the normal look sets them ---------- */
-/* The page stays a TUI where it is a frame, a drawing, a heading, a label or a control; what is meant
- * to be read (the leads, the cards' words, the about text) is set as with the mode off: the system's
- * sans at 16 px on 24 px lines, a measure of about 75 characters. A framed box is made up to whole
- * rows (--snap, landing.ts), so its frame of box-drawing characters still lies on the grid. */
-html.ascii body :is(.hero__lead, .section__lead, .card__lead, .prose p, .elsewhere__what) {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 16px; line-height: 24px; letter-spacing: normal; overflow-wrap: normal;
-  font-variant-ligatures: normal; font-kerning: auto; font-feature-settings: normal; }
-html.ascii body :is(.hero__lead, .section__lead, .card__lead, .prose p, .elsewhere__what) * {
-  font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: inherit; }
+/* ---------- the words, as the normal look sets them (tui.css): this page's sizes ---------- */
 html.ascii body .hero__lead { font-size: 18px; line-height: 28px; max-width: 34em; }
 html.ascii body :is(.section__lead, .prose p) { max-width: 40em; }
 html.ascii body .prose p + p { margin-top: 12px; }
-html.ascii .tui-box::after { content: ""; display: block; height: var(--snap, 0px); }
-/* Headings: the section's a size up on two rows, still the grid's font; a card's without its ###,
- * its name enough. A figure's caption is read too. */
-html.ascii body .section__head h2 { font-size: 20px; line-height: 32px; }
+/* A card's heading without its ###, its name enough. */
 html.ascii body h3::before { content: none; }
-html.ascii body .entry-figure figcaption { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 15px; line-height: 24px; letter-spacing: normal; max-width: 52em; }
-html.ascii body .entry-figure figcaption * { font-family: inherit; font-size: inherit; line-height: inherit; }
+html.ascii body .entry-figure figcaption { font-size: 15px; max-width: 52em; }

@@ -22,29 +22,8 @@ setupThemeToggle();
 // ASCII mode here is a TUI on one character grid (src/terminal): the name is the h1, set large, no
 // banner; the field behind the page is the stylesheet's; the cards and the figure get frames; the
 // hero holds the cluster, lit and turning, beside the name.
-/** Every framed box made up to whole rows (--snap): its words, in the hybrid, are on 24 px lines, so
- * the box would end between rows and its frame of characters a half row off its edge. */
-function snapBoxes(sel: string): () => void {
-  if (typeof ResizeObserver !== "function") return () => undefined;
-  const ro = new ResizeObserver((es) => {
-    for (const e of es) {
-      const el = e.target as HTMLElement;
-      const cur = parseFloat(el.style.getPropertyValue("--snap")) || 0;
-      const natural = el.getBoundingClientRect().height - cur;
-      const snap = Math.ceil(natural / 16 - 0.001) * 16 - natural;
-      if (Math.abs(snap - cur) > 0.01) el.style.setProperty("--snap", `${snap}px`);
-    }
-  });
-  for (const el of document.querySelectorAll(sel)) ro.observe(el);
-  return () => { ro.disconnect(); for (const el of document.querySelectorAll<HTMLElement>(sel)) el.style.removeProperty("--snap"); };
-}
-
 const BOXES = ".card, .entry-figure, .skills";
-setupAscii("", { cell: CELL, background: false, grid: BOXES, extras: (still) => {
-  const orb = mountOrb(document.querySelector<HTMLElement>(".hero .wrap")!, still);
-  const snap = snapBoxes(BOXES);
-  return () => { snap(); orb(); };
-} });
+setupAscii("", { cell: CELL, background: false, grid: BOXES, extras: (still) => mountOrb(document.querySelector<HTMLElement>(".hero .wrap")!, still) });
 // "The way in": pointing at a box, tapping or focusing it shows its details under the drawing.
 mountNodePanels();
 // A greeting for whoever opens the console.

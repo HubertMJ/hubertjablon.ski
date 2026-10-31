@@ -41,7 +41,7 @@ test("beside the words at 1920, in the column, top-aligned, the words keeping th
     const wrap = document.querySelector(".landing-hero .wrap")!;
     const pad = parseFloat(getComputedStyle(wrap).paddingRight);
     return { card: r(".hero-scene").toJSON(), lead: r(".hero__lead").toJSON(), h1: r(".landing-hero h1").toJSON(), eyebrow: r(".landing-hero .eyebrow").toJSON(), wrapRight: r(".landing-hero .wrap").right - pad,
-      scene: r(".hero-scene .ascii-orb__scene").toJSON(), font: getComputedStyle(document.querySelector(".hero-scene .ascii-orb__l")!).fontFamily };
+      scene: r(".hero-scene .ascii-orb__scene").toJSON(), cap: r(".hero-scene .ascii-orb__cap").toJSON(), inner: (() => { const c = document.querySelector(".hero-scene")!, cs = getComputedStyle(c); return c.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth); })(), font: getComputedStyle(document.querySelector(".hero-scene .ascii-orb__l")!).fontFamily };
   });
   expect(l.card.left, "clear of the lead").toBeGreaterThan(l.lead.right + 24);
   expect(l.card.left, "clear of the title").toBeGreaterThan(l.h1.right);
@@ -50,6 +50,7 @@ test("beside the words at 1920, in the column, top-aligned, the words keeping th
   expect(l.lead.width, "the lead keeps a comfortable measure").toBeGreaterThanOrEqual(520);
   expect(l.scene.width % 8, "whole cells across").toBe(0);
   expect(l.scene.height % 16, "whole rows down").toBe(0);
+  expect(Math.abs(l.cap.bottom - l.inner), "the caption the card's last row, the card hugging it").toBeLessThanOrEqual(1);
   expect(l.font).toContain("LabMono");
   await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, "") === "LabMono" && f.status === "loaded")), { message: "the grid's font in" }).toBe(true);
   expect(errors, "no console error").toEqual([]);
@@ -95,7 +96,7 @@ for (const theme of ["dark", "light"] as const) {
       const lum = (c: number[]): number => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
       const bg = rgb(getComputedStyle(document.querySelector(".hero-scene")!).backgroundColor);
       const ratio = (sel: string): number => { const a = lum(rgb(getComputedStyle(document.querySelector(sel)!).color)), b = lum(bg); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
-      return { theme: document.documentElement.dataset.theme, r: Object.fromEntries([".ascii-orb__cap", ".ascii-orb__cap a", ".ascii-orb__log", ".ascii-orb__g2", ".ascii-orb__g3", ".ascii-orb__g4", ".ascii-orb__attack"].map((s) => [s, Math.round(ratio(`.hero-scene ${s}`) * 100) / 100])) };
+      return { theme: document.documentElement.dataset.theme, r: Object.fromEntries([".ascii-orb__cap", ".ascii-orb__cap a", ".ascii-orb__g2", ".ascii-orb__g3", ".ascii-orb__g4", ".ascii-orb__attack"].map((s) => [s, Math.round(ratio(`.hero-scene ${s}`) * 100) / 100])) };
     });
     expect(out.theme).toBe(theme);
     for (const [sel, r] of Object.entries(out.r)) expect(r, `${sel}: ${r}:1`).toBeGreaterThanOrEqual(3);
@@ -136,7 +137,7 @@ test("thirty frames a second on screen, none paused, off screen or in a hidden t
   expect(y, "the page did not scroll by itself").toBe(0);
 });
 
-test("a click plays a round: the words light in order and the SIEM's lines are typed; the page stays where it is", async ({ page }) => {
+test("a click plays a round: the words light in order; the page stays where it is", async ({ page }) => {
   desktopOnly();
   await page.setViewportSize({ width: 1920, height: 1080 });
   const errors = await openShown(page);
@@ -151,7 +152,6 @@ test("a click plays a round: the words light in order and the SIEM's lines are t
     await page.waitForTimeout(80);
   }
   expect(seen).toEqual(["ascii-orb__cap-0", "ascii-orb__cap-1", "ascii-orb__cap-2", "ascii-orb__cap-3"]);
-  await expect(page.locator(".hero-scene .ascii-orb__log")).toContainText("siem");
   await expect(page.locator(".hero-scene .ascii-orb__cap a")).toHaveAttribute("href", "/cluster/");
   expect(await page.evaluate(() => scrollY)).toBe(0);
   expect(errors).toEqual([]);

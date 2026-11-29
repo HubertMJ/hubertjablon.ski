@@ -90,13 +90,13 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/?ascii=1");
     await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
-    await expect(page.locator(".box__frame")).toHaveCount(8);
+    await expect(page.locator(".box__frame")).toHaveCount(9);
     await page.waitForTimeout(400);
     expect(await cellPx(page), `${w}x${h} cell`).toBe(8);
     const l = await layout(page);
     expect(l.wide, `${w}x${h} overflowing`).toEqual([]);
     expect(l.scrollW, `${w}x${h} scrollWidth`).toBe(l.clientW);
-    expect(l.boxes.map((b) => b.title)).toEqual(["live", "live", "mock-up", "how it works", "tool", "the way in", "what I work with", "elsewhere"]);
+    expect(l.boxes.map((b) => b.title)).toEqual(["live", "live", "mock-up", "how it works", "tool", "how it works", "the way in", "what I work with", "elsewhere"]);
     for (const b of l.boxes) {
       expect(b.w % 8, `${w}x${h} ${b.title}: width ${b.w} on the cell`).toBeLessThan(0.01);
       expect(b.h % 16, `${w}x${h} ${b.title}: height ${b.h} on the row`).toBeLessThan(0.01);
@@ -152,7 +152,7 @@ test("the normal look is untouched when the mode is off, and the grid comes and 
   expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), frames: document.querySelectorAll(".box__frame").length, cols: document.documentElement.style.getPropertyValue("--cols"), border: getComputedStyle(document.querySelector(".card")!).borderTopWidth }))).toEqual({ font: false, frames: 0, cols: "", border: "3px" });
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator(".box__frame")).toHaveCount(8);
+  await expect(page.locator(".box__frame")).toHaveCount(9);
   expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), cols: Number(document.documentElement.style.getPropertyValue("--cols")) > 0, border: getComputedStyle(document.querySelector(".card")!).borderTopWidth }))).toEqual({ font: true, cols: true, border: "0px" });
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).not.toHaveClass(/ascii/);

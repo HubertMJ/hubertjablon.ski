@@ -47,7 +47,7 @@ export function wide(): Drawing {
   const rowY = (top + destBottom) / 2 - h / 2;
   const xs = [26, 226, 456, 656];
   HOPS.forEach((n, i) => boxes.set(n.id, { x: xs[i], y: rowY, w: 150, h }));
-  DESTINATIONS.forEach((d, i) => boxes.set(d.id, { x: 1004, y: top + step * i, w: 230, h }));
+  DESTINATIONS.forEach((d, i) => boxes.set(d.id, { x: 924, y: top + step * i, w: 230, h }));
   const edges: Edge[] = [];
   for (let i = 1; i < HOPS.length; i++) {
     const a = boxes.get(HOPS[i - 1].id) as Box;
@@ -58,9 +58,8 @@ export function wide(): Drawing {
     edges.push({ pts: [[x0, y], [x1, y]], label: HOPS[i].via ?? "", at: [(x0 + x1 - HEAD) / 2, y - 8], anchor: "middle", tunnel: HOPS[i].tunnel });
   }
   const gw = boxes.get("gateway") as Box;
-  // Clear of the Gateway, so the fan opens with room (the routes do not split right at the box), and
-  // far enough from the pages that the longest route ("/cluster/api") sits on its stub, off the trunk.
-  const trunk = gw.x + gw.w + 48;
+  // Close to the Gateway, so the longest route ("/cluster/api") has room on its stub before the arrowhead.
+  const trunk = gw.x + gw.w + 14;
   const fan = new Map<string, Edge>();
   for (const d of DESTINATIONS) {
     const b = boxes.get(d.id) as Box;
@@ -70,11 +69,11 @@ export function wide(): Drawing {
   const zoneH = destBottom + 18 - 10;
   return {
     view: "wide",
-    width: 1260,
+    width: 1180,
     height: zoneH + 20,
     zones: [
       { box: { x: 10, y: 10, w: 382, h: zoneH }, title: ZONES.internet.title, sub: ZONES.internet.sub },
-      { box: { x: 440, y: 10, w: 810, h: zoneH }, title: ZONES.k3s.title, sub: ZONES.k3s.sub },
+      { box: { x: 440, y: 10, w: 730, h: zoneH }, title: ZONES.k3s.title, sub: ZONES.k3s.sub },
     ],
     boxes,
     edges,

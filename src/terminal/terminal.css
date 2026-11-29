@@ -59,6 +59,59 @@ html.ascii .hero .wrap.ascii-orb-side > :not(.ascii-orb) { max-width: calc((var(
 .ascii-orb__shot-head { font-weight: 700; }
 .ascii-orb__shot .ascii-orb__shot-tail { color: #a8463e; }
 
+/* ---------- the cluster in the normal look (html:not(.ascii); orb.ts, mounted by landing.ts) ---------- */
+/* An illustration in a card as the page's cards are, beside the words on a desktop (top-aligned, the
+ * words keeping the rest of the column), under them on a tablet, not on a phone. The card is sized
+ * here before the script fills it, so nothing below it moves when it does. Inside, the grid's font at
+ * its cell (8 px by 16), so the characters are crisp; the font is fetched only where the card shows.
+ * The colours are the theme's: in the light theme the shell is inked in greens on the card's white,
+ * the lit side the deepest, the far side a faint grey, rather than the dark theme's turned over. */
+.hero-scene { display: none; }
+@media (min-width: 760px) {
+  html.js:not(.ascii) .hero-scene {
+    --cw: 8px; --row: 16px;
+    --sc-far: #2a3530; --sc-wire: #4b5b53; --sc-g0: #2b4b3c; --sc-g1: #3e936e; --sc-g2: var(--accent); --sc-g3: #aef0cf; --sc-g4: #eefcf4; --sc-threat: #b04d42;
+    display: block; box-sizing: content-box; width: calc(48 * var(--cw)); min-height: calc(25 * var(--row) + 25px);
+    margin: 1.75rem 0 0; padding: 20px 20px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
+    font: 400 13.2879px/16px "LabMono", ui-monospace, monospace; letter-spacing: 0; color: var(--text-muted);
+    font-variant-ligatures: none; font-kerning: none; font-feature-settings: "liga" 0, "kern" 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  }
+}
+@media (min-width: 760px) and (prefers-color-scheme: light) {
+  html.js:not(.ascii):root:not([data-theme="dark"]) .hero-scene { --sc-far: #d6d9d0; --sc-wire: #aeb6ac; --sc-g0: #b5d5c4; --sc-g1: #6cb38f; --sc-g2: #22906a; --sc-g3: #047a52; --sc-g4: #02573a; --sc-threat: #dc9d8a; }
+}
+@media (min-width: 760px) {
+  html.js:not(.ascii):root[data-theme="light"] .hero-scene { --sc-far: #d6d9d0; --sc-wire: #aeb6ac; --sc-g0: #b5d5c4; --sc-g1: #6cb38f; --sc-g2: #22906a; --sc-g3: #047a52; --sc-g4: #02573a; --sc-threat: #dc9d8a; }
+}
+/* Beside the words from 1200 px: the words in the first column, their rows as tall as they are, the
+ * card in the second over all of them and the row after, which takes what the card has over. */
+@media (min-width: 1200px) {
+  html.js:not(.ascii) .landing-hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: repeat(3, auto) 1fr; column-gap: 3.5rem; }
+  html.js:not(.ascii) .landing-hero .wrap > * { grid-column: 1; }
+  html.js:not(.ascii) .landing-hero .wrap > .hero-scene { grid-column: 2; grid-row: 1 / -1; align-self: start; margin: 0; }
+}
+.hero-scene .ascii-orb { width: auto; margin: 0; }
+.hero-scene .ascii-orb__far { color: var(--sc-far); }
+.hero-scene .ascii-orb__wire { color: var(--sc-wire); }
+.hero-scene .ascii-orb__g0 { color: var(--sc-g0); }
+.hero-scene .ascii-orb__g1 { color: var(--sc-g1); }
+.hero-scene .ascii-orb__g2 { color: var(--sc-g2); }
+.hero-scene .ascii-orb__g3 { color: var(--sc-g3); }
+.hero-scene .ascii-orb__g4 { color: var(--sc-g4); }
+.hero-scene .ascii-orb__threat { color: var(--sc-threat); }
+.hero-scene .ascii-orb__respond { color: var(--sc-g3); }
+/* The caption a row of its own under a rule, the card's last, as a card's footer. The SIEM's lines are
+ * not in the card: empty between rounds, they left a band of nothing under the caption, and growing
+ * the card as they are typed would move the page. */
+.hero-scene .ascii-orb__cap { margin-top: 12px; padding: 12px 0 0; border-top: 1px solid var(--border); color: var(--text-faint); }
+.hero-scene .ascii-orb__cap a { text-decoration: none; }
+.hero-scene .ascii-orb__cap a:hover { text-decoration: underline; }
+.hero-scene .ascii-orb__pause:hover, .hero-scene .ascii-orb__pause:focus-visible { border-radius: var(--radius-sm); }
+.hero-scene .ascii-orb__log { display: none; }
+/* The packet over the page, in the normal look: the same cells, the grid's font. */
+html:not(.ascii) .ascii-orb__shot { --cw: 8px; --row: 16px; font: 400 13.2879px/16px "LabMono", ui-monospace, monospace; }
+html:not(.ascii) .ascii-orb__shot .ascii-orb__shot-tail { color: var(--attack); opacity: 0.6; }
+
 /* ---------- the way in ---------- */
 /* The figure takes the column's whole width, past the measure, so it shares the column's edges with
  * the header and the hero. */

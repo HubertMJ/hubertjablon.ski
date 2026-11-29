@@ -40,34 +40,41 @@ const trafficPlugin = {
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "site-assets"), { recursive: true });
 
-const result = await esbuild.build({
+const common = {
   absWorkingDir: root,
-  entryPoints: ["src/landing.ts", "src/theme.ts", "src/styles.css"],
   outdir: join(out, "site-assets"),
   entryNames: "[name]-[hash]",
   bundle: true,
-  minify: true,
-  format: "iife",
+  // NO_MINIFY=1 keeps the names, for a profile of the built page.
+  minify: !process.env.NO_MINIFY,
   target: ["es2022", "chrome110", "firefox110", "safari16"],
   metafile: true,
   legalComments: "none",
-  // ASCII mode's font (src/ascii/fonts), emitted beside the CSS with a content hash like the rest.
-  loader: { ".woff2": "file" },
+  // ASCII mode's font (src/ascii/fonts) and the mock-ups' field tile, emitted beside the CSS with a content hash like the rest.
+  loader: { ".woff2": "file", ".svg": "file" },
   assetNames: "[name]-[hash]",
   logLevel: "warning",
   plugins: [trafficPlugin],
-});
+};
+// theme.ts is a classic render-blocking script and the stylesheet is a stylesheet: one IIFE build. The
+// page's own script is a module, built as ESM with splitting so that anything it only import()s on
+// demand is a chunk of its own, fetched then and never on a normal visit.
+const results = [
+  await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css", "src/terminal/terminal.css"], format: "iife" }),
+  await esbuild.build({ ...common, entryPoints: ["src/landing.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
+];
 
 const names = { "diagram.wide": diagram.svg(diagram.wide()), "diagram.narrow": diagram.svg(diagram.narrow()), "diagram.panel": diagram.panel() };
-for (const [file, meta] of Object.entries(result.metafile.outputs)) {
+for (const [file, meta] of results.flatMap((r) => Object.entries(r.metafile.outputs))) {
   if (!meta.entryPoint) continue;
   const ext = file.endsWith(".css") ? "css" : "js";
   names[`${basename(meta.entryPoint).replace(/\.(ts|css)$/, "")}.${ext}`] = basename(file);
 }
 for (const p of PAGES) {
+  const vars = { ...names, ...(p.vars ?? {}) };
   const html = (await readFile(join(root, p.src), "utf8")).replace(/\{\{([\w.-]+)\}\}/g, (_, key) => {
-    if (!names[key]) throw new Error(`${p.src} references {{${key}}} but no such entry was built`);
-    return names[key];
+    if (!vars[key]) throw new Error(`${p.src} references {{${key}}} but no such entry was built`);
+    return vars[key];
   });
   await mkdir(dirname(join(out, p.out)), { recursive: true });
   await writeFile(join(out, p.out), html);

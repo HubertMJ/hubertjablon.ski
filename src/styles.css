@@ -9,7 +9,9 @@
 
 /* "The way in" diagram's traffic routes, generated from src/diagram at build time (scripts/build.mjs). */
 @import "entry-traffic.css";
-/* ASCII mode, the hidden terminal look (src/ascii): inert unless html.ascii is set. */
+/* ASCII mode, the hidden terminal look (src/ascii): inert unless html.ascii is set. The landing page
+   in it is a TUI on one character grid: src/terminal/terminal.css, a stylesheet of its own linked
+   after this one, so its rules come after these in the cascade. */
 @import "./ascii/ascii.css";
 /* The diagrams' node panel (src/node-panel): a box's details under the drawing, in the normal look. */
 @import "./node-panel/node-panel.css";

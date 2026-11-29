@@ -293,7 +293,8 @@ test.describe("the way in", () => {
 });
 
 // ASCII mode, the site's hidden terminal look (src/ascii): off by default, on by a link or by typing
-// "ascii", remembered across visits; the entry diagram becomes a character drawing that fits the page.
+// "ascii", remembered across visits; the page is a TUI on a grid (test/e2e/ascii-landing.spec.ts), the
+// entry diagram a character drawing that fits the page.
 test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing ascii turns it off and it is remembered", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -305,10 +306,13 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   await expect(page.locator("html")).toHaveClass(/ascii/);
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toHaveCount(1);
-  await expect(dg).toContainText("Cloudflare edge");
+  await expect(dg).toContainText("Cloudflare");
   await expect(dg).toContainText("Detection lab");
   await expect(dg).toContainText("Work pages");
-  await expect(page.locator(".ascii-banner")).toBeVisible();
+  // The name is the title itself, set large: no banner over it; the cards and the figure in frames.
+  await expect(page.locator(".ascii-banner")).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator(".box__frame")).toHaveCount(9);
   // Sized once its font is in (a frame later at most).
   await expect.poll(() => dg.evaluate((el) => el.scrollWidth <= (el.parentElement as HTMLElement).clientWidth + 1)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -317,8 +321,8 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
     await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
     const at = await dg.evaluate((pre) => {
       const lines = (pre.textContent ?? "").split("\n");
-      const r = lines.findIndex((l) => l.includes("Cloudflare edge"));
-      const c = lines[r].indexOf("Cloudflare edge") + 3;
+      const r = lines.findIndex((l) => l.includes("Cloudflare"));
+      const c = lines[r].indexOf("Cloudflare") + 3;
       const rect = pre.getBoundingClientRect();
       return { x: rect.left + ((c + 0.5) / [...lines[0]].length) * rect.width, y: rect.top + ((r + 0.5) / (lines.length - 1)) * rect.height };
     });
@@ -329,15 +333,16 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   }
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
-  await expect(page.locator("pre.ascii-dg, .ascii-bg, .ascii-banner")).toHaveCount(0);
+  await expect(page.locator("pre.ascii-dg, .ascii-bg, .ascii-banner, .box__frame")).toHaveCount(0);
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
-  // On a phone: five taps on the title turn it on, five on the banner (which hides the title here) turn it off.
+  // On a phone: five taps on the title turn it on, five more turn it off.
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator("main h1")).toHaveClass(/ascii-said/);
-  for (let i = 0; i < 5; i++) await page.locator(".ascii-banner").click();
+  await expect(page.locator(".box__frame")).toHaveCount(9);
+  for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
+  await expect(page.locator(".box__frame")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

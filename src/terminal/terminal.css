@@ -1,0 +1,123 @@
+/* The landing page in ASCII mode (html.ascii): the grid itself and everything every page shares is
+ * src/ascii/tui.css, imported first; here only what this page has: the hero with the cluster beside
+ * the name (orb.ts), the way in, the cards, About. Linked after styles.css, so a rule here outranks
+ * one there of the same specificity. */
+
+@import "../ascii/tui.css";
+
+/* Everything of this page's own the same size, on the line. */
+html.ascii :is(.card__title, .card__tags, .card__status, .skills li, .about__sub, .elsewhere__name, .elsewhere__what, .elsewhere__handle) { font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
+
+/* ---------- the hero ---------- */
+html.ascii .hero__lead { max-width: calc(72 * var(--cw)); color: var(--text); }
+
+/* ---------- the cluster, lit and turning (orb.ts) ---------- */
+/* Beside the words on a wide screen, flush with the column's right edge, as tall as the shell with
+ * its caption and log; the words sit at its vertical middle, in the column's rest less two of gap. Under them on a narrow screen. The scene
+ * is one <pre> a colour over the same cells; under it the caption (the link to the live cluster,
+ * the phases' words, the pause control at the row's end) and the SIEM's three lines. The packet
+ * over the page is a fixed layer of eight cells the compositor moves. The sizes come from the
+ * script, in cells. */
+html.ascii .hero .wrap { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--orb-rows, 0) * var(--row)); }
+.ascii-orb { position: relative; width: var(--orb-w); margin: var(--row) 0 0; user-select: none; -webkit-user-select: none; }
+html.ascii .hero .wrap.ascii-orb-side > :not(.ascii-orb) { max-width: calc((var(--col) - var(--orb-cols) - 2) * var(--cw)); }
+.ascii-orb--side { position: absolute; top: 0; left: calc((var(--col) - var(--orb-cols)) * var(--cw)); margin: 0; }
+.ascii-orb__scene { position: relative; width: var(--orb-sw, 100%); height: var(--orb-h); cursor: crosshair; contain: strict; }
+.ascii-orb--still .ascii-orb__scene { cursor: default; }
+.ascii-orb__l { position: absolute; left: 0; top: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; pointer-events: none; }
+.ascii-orb__far { color: #323f36; }
+.ascii-orb__wire { color: #4a5a4f; }
+.ascii-orb__g0 { color: #2f4a35; }
+.ascii-orb__g1 { color: #4f8a5c; }
+.ascii-orb__g2 { color: var(--accent); }
+.ascii-orb__g3 { color: #b5f0bf; }
+.ascii-orb__g4 { color: #e8fbe9; }
+.ascii-orb__entry { color: var(--role-entry); font-weight: 700; }
+.ascii-orb__attack { color: var(--attack); font-weight: 700; }
+.ascii-orb__threat { color: #a8463e; }
+.ascii-orb__detect { color: var(--detect); }
+.ascii-orb__respond { color: #b5f0bf; font-weight: 700; }
+/* The caption: a row of the phases, the first the link; the pause control at its end. */
+.ascii-orb__cap { display: flex; margin: 0; padding-left: calc(2 * var(--cw)); color: var(--text-faint); white-space: pre; overflow: hidden; }
+.ascii-orb__cap .on { font-weight: 700; }
+.ascii-orb__cap--real :is(.ascii-orb__gap, .ascii-orb__cap-1, .ascii-orb__cap-2, .ascii-orb__cap-3) { display: none; }
+.ascii-orb__cap .ascii-orb__cap-0 { color: var(--accent); }
+.ascii-orb__cap .ascii-orb__cap-0.on { color: var(--attack); }
+.ascii-orb__cap .ascii-orb__cap-1.on { color: var(--detect); }
+.ascii-orb__cap .ascii-orb__cap-2.on, .ascii-orb__cap .ascii-orb__cap-3.on { color: var(--respond); }
+.ascii-orb__pause { margin: 0 0 0 auto; padding: 0; border: 0; background: none; font: inherit; color: var(--text-faint); cursor: pointer; }
+.ascii-orb__pause::before { content: "["; } .ascii-orb__pause::after { content: "]"; }
+.ascii-orb__pause:hover, .ascii-orb__pause:focus-visible { color: var(--accent-ink); background: var(--accent); outline: none; }
+.ascii-orb__pause[hidden] { display: none; }
+/* The SIEM's lines, typed as the phases happen, dimmed once the round is over. */
+.ascii-orb__log { margin: 0; padding-left: calc(2 * var(--cw)); height: calc(3 * var(--row)); font: inherit; line-height: var(--row); color: var(--text-muted); white-space: pre; overflow: hidden; }
+.ascii-orb__log--dim { color: var(--text-faint); }
+/* The packet over the page: its cells on the page's grid, red, the head bold. */
+.ascii-orb__shot { position: fixed; inset: 0; z-index: 20; pointer-events: none; contain: strict; }
+.ascii-orb__shot span { position: absolute; left: 0; top: 0; display: block; width: var(--cw); line-height: var(--row); text-align: center; color: var(--attack); will-change: transform; }
+.ascii-orb__shot span[hidden] { display: none; }
+.ascii-orb__shot-head { font-weight: 700; }
+.ascii-orb__shot .ascii-orb__shot-tail { color: #a8463e; }
+
+/* ---------- the way in ---------- */
+/* The figure takes the column's whole width, past the measure, so it shares the column's edges with
+ * the header and the hero. */
+html.ascii .entry-figure { width: calc(var(--col) * var(--cw)); max-width: none; margin: var(--row) 0 0; }
+html.ascii .entry-figure figcaption { margin-top: var(--row); max-width: calc(92 * var(--cw)); }
+/* The wide drawing needs its 154 columns; narrower than that (a phone, in landscape too) the tall one shows. */
+html.ascii .entry-map--wide { display: none; }
+@media (min-width: 1280px) { html.ascii .entry-map--wide { display: block; } html.ascii .entry-map--narrow { display: none; } }
+
+/* ---------- the cards ---------- */
+html.ascii .cards { display: grid; gap: var(--row) calc(2 * var(--cw)); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(44 * var(--cw))), 1fr)); }
+html.ascii .card > * + *:not(.card__title) { margin-top: var(--row); }
+/* The frame's title says what the status said. */
+html.ascii .card__status { display: none; }
+html.ascii .card__title a { color: var(--accent); }
+html.ascii .card__lead { color: var(--text); }
+html.ascii .card__tags { color: var(--text-faint); }
+/* The buttons on the card's last row, whatever the card beside it holds. */
+html.ascii .card__actions { display: flex; flex-wrap: wrap; gap: var(--row) calc(2 * var(--cw)); margin-top: auto !important; padding-top: var(--row); }
+
+/* ---------- about ---------- */
+html.ascii .about__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--row) calc(2 * var(--cw)); }
+@media (min-width: 1200px) { html.ascii .about__grid { grid-template-columns: minmax(0, 1fr) calc(38 * var(--cw)); } }
+html.ascii .prose p { max-width: calc(80 * var(--cw)); color: var(--text); margin: 0 0 var(--row); }
+html.ascii .about__sub { margin: var(--row) 0; }
+/* What I work with: an aligned list on the grid, a marker and the words in one colour, in columns of
+ * 27 cells, as many as the column beside the profiles holds (two on a desktop, three in the measure,
+ * one on a phone, as wide as the phone's column); a longer name wraps under its own first letter. The
+ * last item, alone on its row, takes two columns where there are two, so the longest name stays on
+ * one line. */
+html.ascii .skills { display: grid; grid-template-columns: repeat(auto-fill, calc(25 * var(--cw))); gap: 0 calc(2 * var(--cw)); margin: 0; container-type: inline-size; }
+html.ascii .skills li { padding: 0 0 0 calc(2 * var(--cw)); text-indent: calc(-2 * var(--cw)); border: 0; background: none; color: var(--text); font-weight: 700; }
+html.ascii .skills li::before { content: "▸ "; color: var(--accent); }
+html.ascii .skills li::after { content: none; }
+/* The list is a box of its own, titled by its frame: the heading above it says it again, for a screen reader only. */
+html.ascii .about__sub#skills { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+html.ascii .skills.tui-box { margin-top: var(--row); }
+@container (min-width: 416px) { html.ascii .skills li:last-child { grid-column: span 2; } }
+@container (max-width: 415.98px) { html.ascii .skills li { width: 100cqw; } }
+/* Where else to find me: each profile a line of name and handle, with what is there under it. */
+html.ascii .elsewhere { position: relative; top: auto; }
+html.ascii .elsewhere__list { display: block; margin: 0; }
+html.ascii .elsewhere__list li + li { border: 0; margin-top: var(--row); }
+html.ascii .elsewhere__list a { display: flex; flex-wrap: wrap; gap: 0 var(--cw); min-height: 0; margin: 0; padding: 0; color: var(--text); transition: none; }
+html.ascii .elsewhere__list a:hover, html.ascii .elsewhere__list a:focus-visible { background: none; color: var(--text); }
+html.ascii .elsewhere__glyph { display: none; }
+html.ascii .elsewhere__text { display: contents; }
+html.ascii .elsewhere__name { order: 1; font-weight: 700; color: var(--accent); }
+html.ascii .elsewhere__name::before { content: "▸ "; color: var(--text-faint); font-weight: 400; }
+html.ascii .elsewhere__list a:hover .elsewhere__name, html.ascii .elsewhere__list a:focus-visible .elsewhere__name { background: var(--accent); color: var(--accent-ink); }
+html.ascii .elsewhere__handle { order: 2; margin: 0; font-weight: 400; color: var(--text-faint); white-space: normal; }
+html.ascii .elsewhere__handle::before { content: "· "; }
+html.ascii .elsewhere__list a:hover .elsewhere__handle { color: var(--text-faint); }
+html.ascii .elsewhere__what { order: 3; width: 100%; color: var(--text-muted); }
+
+/* ---------- the words, as the normal look sets them (tui.css): this page's sizes ---------- */
+html.ascii body .hero__lead { font-size: 18px; line-height: 28px; max-width: 34em; }
+html.ascii body :is(.section__lead, .prose p) { max-width: 40em; }
+html.ascii body .prose p + p { margin-top: 12px; }
+/* A card's heading without its ###, its name enough. */
+html.ascii body h3::before { content: none; }
+html.ascii body .entry-figure figcaption { font-size: 15px; max-width: 52em; }

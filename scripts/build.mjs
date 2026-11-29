@@ -19,9 +19,6 @@ const out = resolve(root, i > 0 ? process.argv[i + 1] : "dist");
 /** The site's pages. A project with its own repository (the self-defending cluster) is not here. */
 const PAGES = [
   { src: "src/landing.html", out: "index.html" },
-  // The mock-up of the ASCII look (src/mock), the one the owner chose, kept as it was for comparison
-  // with the landing page's ASCII view. The image's nginx serves it too, if built in.
-  { src: "src/mock/page.html", out: "mock/a/index.html", vars: { mock: "a" } },
 ];
 
 /** src/diagram/layout.ts's exports: bundled in memory and imported, so the page and this script share the one model. */
@@ -64,8 +61,7 @@ const common = {
 // demand is a chunk of its own, fetched then and never on a normal visit.
 const results = [
   await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css", "src/terminal/terminal.css"], format: "iife" }),
-  await esbuild.build({ ...common, entryPoints: ["src/landing.ts", "src/mock/mock.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
-  await esbuild.build({ ...common, entryPoints: ["src/mock/tui.css"], format: "iife" }),
+  await esbuild.build({ ...common, entryPoints: ["src/landing.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
 ];
 
 const names = { "diagram.wide": diagram.svg(diagram.wide()), "diagram.narrow": diagram.svg(diagram.narrow()), "diagram.panel": diagram.panel() };

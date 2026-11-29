@@ -10,13 +10,8 @@ export default defineConfig({
   testDir: "test/e2e",
   use: { baseURL: "http://127.0.0.1:4290", launchOptions: executablePath ? { executablePath } : {} },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, grepInvert: /@firefox|@mobile/ },
-    { name: "phone", use: { ...devices["Pixel 7"] }, grepInvert: /@firefox|@mobile/ },
-    // The mock-ups on phones (test/e2e/mobile.spec.ts): Pixel 7 in Chromium with the CPU throttled,
-    // several widths, landscape; and, with PW_WEBKIT=1 where WebKit and its system libraries are
-    // installed (npx playwright install --with-deps webkit), an iPhone in WebKit for the layout.
-    { name: "mobile", use: { ...devices["Pixel 7"] }, grep: /@mobile/ },
-    ...(process.env.PW_WEBKIT ? [{ name: "mobile-webkit", use: { ...devices["iPhone 13"] }, grep: /@mobile-layout/ }] : []),
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, grepInvert: /@firefox/ },
+    { name: "phone", use: { ...devices["Pixel 7"] }, grepInvert: /@firefox/ },
     // Firefox cannot animate between documents; the tests tagged @firefox check theme.ts plays the
     // slide by hand there.
     { name: "firefox", use: { ...devices["Desktop Firefox"], launchOptions: {} }, grep: /@firefox/ },

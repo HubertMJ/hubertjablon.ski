@@ -7,16 +7,14 @@
  * label next to it.
  */
 
-/* "The way in" diagram's traffic routes, generated from src/diagram at build time (scripts/build.mjs). */
-@import "entry-traffic.css";
 /* ASCII mode, the hidden terminal look (src/ascii): inert unless html.ascii is set. The landing page
    in it is a TUI on one character grid: src/terminal/terminal.css, a stylesheet of its own linked
    after this one, so its rules come after these in the cascade. */
 @import "./ascii/ascii.css";
-/* The diagrams' node panel (src/node-panel): a box's details under the drawing, in the normal look. */
-@import "./node-panel/node-panel.css";
 /* The diagrams' own fonts (src/diagram-fonts): every device draws the words the tests measured. */
 @import "./diagram-fonts/diagram-fonts.css";
+/* The projects' own scenes on the landing page's screens (src/scenes): fetched with their screen. */
+@import "./scenes/scenes.css";
 
 :root {
   color-scheme: dark;
@@ -1210,197 +1208,6 @@ html[data-folded~="projects"] #projects
   margin-bottom: 0.75rem;
 }
 
-/* ---------- the way in (landing page, #entry) ---------- */
-
-.entry-figure {
-  margin: 0;
-}
-
-.entry-map {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.entry-map--narrow {
-  max-width: 24rem;
-  margin-inline: auto;
-}
-
-.entry-map--wide {
-  display: none;
-}
-
-@media (min-width: 761px) {
-  .entry-map--wide {
-    display: block;
-  }
-
-  .entry-map--narrow {
-    display: none;
-  }
-}
-
-.em-zone rect {
-  fill: color-mix(in srgb, var(--surface) 55%, transparent);
-  stroke: var(--border);
-  stroke-dasharray: 4 4;
-}
-
-.em-zone-title {
-  font: 600 11px var(--diagram-mono);
-  letter-spacing: 0.1em;
-  fill: var(--text-muted);
-}
-
-.em-zone-sub {
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  fill: var(--text-faint);
-}
-
-.em-node rect {
-  fill: var(--surface);
-  stroke-width: 1.5;
-}
-
-.em-path rect {
-  stroke: var(--role-entry);
-  fill: color-mix(in srgb, var(--role-entry) var(--role-tint), var(--surface));
-}
-
-.em-site rect {
-  stroke: var(--accent);
-  fill: color-mix(in srgb, var(--accent) var(--role-tint), var(--surface));
-}
-
-.em-project rect {
-  stroke: var(--attack);
-  fill: color-mix(in srgb, var(--attack) var(--role-tint), var(--surface));
-}
-
-.em-lab rect {
-  stroke: var(--role-lab);
-  fill: color-mix(in srgb, var(--role-lab) var(--role-tint), var(--surface));
-}
-
-.em-work rect {
-  stroke: var(--role-work);
-  fill: color-mix(in srgb, var(--role-work) var(--role-tint), var(--surface));
-}
-
-.em-label {
-  font: 650 14px var(--diagram-sans);
-  fill: var(--text);
-  text-anchor: middle;
-}
-
-.em-sub {
-  font: 400 10.5px var(--diagram-mono);
-  fill: var(--text-muted);
-  text-anchor: middle;
-}
-
-.em-edge {
-  fill: none;
-  stroke: var(--text-faint);
-  stroke-width: 1.5;
-}
-
-.em-arrowhead {
-  fill: var(--text-faint);
-}
-
-.em-edge-label {
-  font: 500 10.5px var(--diagram-mono);
-  /* A halo in the page's colour: a line passing under a label never makes it unreadable. */
-  paint-order: stroke;
-  stroke: var(--bg);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  fill: var(--text-muted);
-}
-
-.em-edge--tunnel {
-  stroke-dasharray: 5 4;
-}
-
-/* A box that opens a page carries an arrow; the page the visitor is on, a dot instead. */
-.em-go {
-  fill: none;
-  stroke: var(--text-muted);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.em-here {
-  fill: var(--accent);
-}
-
-.em-link {
-  cursor: pointer;
-}
-
-.em-link:hover rect,
-.em-link:focus-visible rect {
-  stroke-width: 2.5;
-}
-
-.em-link:hover .em-go,
-.em-link:focus-visible .em-go {
-  stroke: var(--text);
-}
-
-/* The traffic: every 4 s a dot runs from the visitor to one of the pages, each in turn. Its route and
-   timing are generated (entry-traffic.css, offset-path, so it moves by transform). Not drawn at all
-   where motion is not wanted. */
-.em-dot {
-  display: none;
-  offset-rotate: 0deg;
-  opacity: 0;
-}
-
-.em-dot--site {
-  fill: var(--accent);
-  filter: drop-shadow(0 0 3px var(--accent));
-}
-
-.em-dot--project {
-  fill: var(--attack);
-  filter: drop-shadow(0 0 3px var(--attack));
-}
-
-.em-dot--lab {
-  fill: var(--role-lab);
-  filter: drop-shadow(0 0 3px var(--role-lab));
-}
-
-.em-dot--work {
-  fill: var(--role-work);
-  filter: drop-shadow(0 0 3px var(--role-work));
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .em-dot {
-    display: inline;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-}
-
-.em-link:focus-visible {
-  outline: none;
-}
-
-.em-link:focus-visible rect {
-  stroke: var(--text);
-}
-
-.entry-figure figcaption {
-  margin-top: 0.75rem;
-}
-
 /* Moving between the landing page, /lab/ and /cluster/ (one origin, so the browser may): the
    page cross-fades and the header stays where it is instead of flashing a reload. A browser
    without cross-document view transitions simply navigates. */
@@ -1488,7 +1295,6 @@ html.slide-out-backward body > :not(.site-header) {
 
 /* Diagrams are drawings, not text: a drag, double-click or long-press on a box must not select its
    words or open the text callout. */
-.entry-map { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* The projects from work (served at /work/ by the work-mockups image): their cards' top edge, in the
    colour their box has in "The way in". */

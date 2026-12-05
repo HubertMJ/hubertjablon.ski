@@ -1,0 +1,164 @@
+/* The landing page's screens' scenes (src/scenes/index.ts): each in a card, as the source pages show
+ * theirs in the normal look, but in both looks here (the new landing mounts nothing of its own in ASCII
+ * mode). The card is classes on the screen's slot (index.ts adds them, the markup may carry them
+ * already): .scene-card, .scene-card--cluster | --lab | --work, .scene-card--<name>.
+ *
+ * Copied on 2026-12-05 from the sources' normal-look card rules, with .hero-scene (an id's slot there,
+ * gated by html.js:not(.ascii)) read as .scene-card (gated by html.js only), and the margin that placed
+ * the card in a page's hero left to the landing's own stylesheet:
+ *   cluster  src/terminal/terminal.css  ("the cluster in the normal look", and the .ascii-orb rules it builds on)
+ *   work     work-mockups/src/hero/hero.css  ("in the normal look")
+ *   lab      detection-lab/web/src/tui/lab.css  ("the hero's scene" and "the scene in the normal look")
+ * In ASCII mode (dark only, html.ascii) the scenes take the colours the sources give them in that mode.
+ *
+ * 48 cells of 8 px wide (384 px, the padding and the border on top: 426 px), not under 760 px: no scene
+ * on a phone (owner decision); the scripts hide theirs there too. Sized before the script fills it, so
+ * nothing below it moves when it does: the scene's rows, the caption's, and the cluster's or lab's
+ * extra rows; inside, the grid's font at its cell (8 px by 16). */
+
+.scene-card { display: none; }
+@media (min-width: 760px) {
+  html.js .scene-card {
+    --cw: 8px; --row: 16px; --cell: 13.2879px;
+    --sc-g0: #2b4b3c; --sc-g1: #3e936e; --sc-g2: var(--accent); --sc-g3: #aef0cf; --sc-g4: #eefcf4;
+    display: block; box-sizing: content-box; width: calc(48 * var(--cw));
+    padding: 20px 20px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
+    font: 400 13.2879px/16px "LabMono", ui-monospace, monospace; letter-spacing: 0; color: var(--text-muted);
+    font-variant-ligatures: none; font-kerning: none; font-feature-settings: "liga" 0, "kern" 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  }
+  html.js .scene-card--cluster { --sc-far: #2a3530; --sc-wire: #4b5b53; --sc-threat: #b04d42; min-height: calc(25 * var(--row) + 25px); }
+  html.js .scene-card--work { --sc-far: #2a3530; --sc-wire: #55665c; --sc-hot: #aef0cf; min-height: calc(16 * var(--row) + 25px); }
+  html.js .scene-card--lab { --sc-far: #36423c; --sc-wire: #75857b; --sc-detect-dim: #8c6d2c; --sc-threat: #b04d42; min-height: calc(19 * var(--row) + 37px); }
+}
+/* The light theme (by the system's preference, or the toggle): inked in greens on the card's white, the
+ * lit side the deepest, the far side and the wires a quiet grey. Not in ASCII mode, which is dark only. */
+@media (min-width: 760px) and (prefers-color-scheme: light) {
+  html.js:not(.ascii):root:not([data-theme="dark"]) .scene-card { --sc-g0: #b5d5c4; --sc-g1: #6cb38f; --sc-g2: #22906a; --sc-g3: #047a52; --sc-g4: #02573a; }
+  html.js:not(.ascii):root:not([data-theme="dark"]) .scene-card--cluster { --sc-far: #d6d9d0; --sc-wire: #aeb6ac; --sc-threat: #dc9d8a; }
+  html.js:not(.ascii):root:not([data-theme="dark"]) .scene-card--work { --sc-far: #c4c9bf; --sc-wire: #a3aca1; --sc-hot: #047a52; }
+  html.js:not(.ascii):root:not([data-theme="dark"]) .scene-card--lab { --sc-far: #c3c8bf; --sc-wire: #687268; --sc-detect-dim: #c9a45a; --sc-threat: #dc9d8a; }
+}
+@media (min-width: 760px) {
+  html.js:not(.ascii):root[data-theme="light"] .scene-card { --sc-g0: #b5d5c4; --sc-g1: #6cb38f; --sc-g2: #22906a; --sc-g3: #047a52; --sc-g4: #02573a; }
+  html.js:not(.ascii):root[data-theme="light"] .scene-card--cluster { --sc-far: #d6d9d0; --sc-wire: #aeb6ac; --sc-threat: #dc9d8a; }
+  html.js:not(.ascii):root[data-theme="light"] .scene-card--work { --sc-far: #c4c9bf; --sc-wire: #a3aca1; --sc-hot: #047a52; }
+  html.js:not(.ascii):root[data-theme="light"] .scene-card--lab { --sc-far: #c3c8bf; --sc-wire: #687268; --sc-detect-dim: #c9a45a; --sc-threat: #dc9d8a; }
+}
+/* ASCII mode: the colours the sources give their scenes on the grid (terminal.css, hero.css, lab.css). */
+@media (min-width: 760px) {
+  html.js.ascii .scene-card { --sc-far: #323f36; --sc-wire: #4a5a4f; --sc-g0: #2f4a35; --sc-g1: #4f8a5c; --sc-g2: var(--accent); --sc-g3: #b5f0bf; --sc-g4: #e8fbe9; --sc-hot: #b5f0bf; --sc-threat: #a8463e; --sc-detect-dim: #8c6d2c; }
+  html.js.ascii .scene-card--lab { --sc-wire: #5d6e62; }
+}
+
+/* ---------- the cluster (src/terminal/orb.ts) ---------- */
+/* The packet over the page (in <body>, not in the card): the same cells, the grid's font. As
+ * terminal.css has them, so the scene does not depend on that stylesheet being linked. */
+.ascii-orb__shot { position: fixed; inset: 0; z-index: 20; pointer-events: none; contain: strict; }
+.ascii-orb__shot span { position: absolute; left: 0; top: 0; display: block; width: var(--cw); line-height: var(--row); text-align: center; color: var(--attack); will-change: transform; }
+.ascii-orb__shot span[hidden] { display: none; }
+.ascii-orb__shot-head { font-weight: 700; }
+html:not(.ascii) .ascii-orb__shot { --cw: 8px; --row: 16px; font: 400 13.2879px/16px "LabMono", ui-monospace, monospace; }
+html:not(.ascii) .ascii-orb__shot .ascii-orb__shot-tail { color: var(--attack); opacity: 0.6; }
+html.ascii .ascii-orb__shot .ascii-orb__shot-tail { color: #a8463e; }
+.scene-card .ascii-orb { position: relative; width: auto; margin: 0; user-select: none; -webkit-user-select: none; }
+.scene-card .ascii-orb__scene { position: relative; width: var(--orb-sw, 100%); height: var(--orb-h); cursor: crosshair; contain: strict; }
+.scene-card .ascii-orb--still .ascii-orb__scene { cursor: default; }
+.scene-card .ascii-orb__l { position: absolute; left: 0; top: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; pointer-events: none; }
+.scene-card .ascii-orb__far { color: var(--sc-far); }
+.scene-card .ascii-orb__wire { color: var(--sc-wire); }
+.scene-card .ascii-orb__g0 { color: var(--sc-g0); }
+.scene-card .ascii-orb__g1 { color: var(--sc-g1); }
+.scene-card .ascii-orb__g2 { color: var(--sc-g2); }
+.scene-card .ascii-orb__g3 { color: var(--sc-g3); }
+.scene-card .ascii-orb__g4 { color: var(--sc-g4); }
+.scene-card .ascii-orb__entry { color: var(--role-entry); font-weight: 700; }
+.scene-card .ascii-orb__attack { color: var(--attack); font-weight: 700; }
+.scene-card .ascii-orb__threat { color: var(--sc-threat); }
+.scene-card .ascii-orb__detect { color: var(--detect); }
+.scene-card .ascii-orb__respond { color: var(--sc-g3); font-weight: 700; }
+/* The caption a row of its own under a rule, the card's last, as a card's footer; the first word the
+ * link to the live cluster, the pause control at the row's end. The SIEM's lines are not in the card. */
+.scene-card .ascii-orb__cap { display: flex; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border); color: var(--text-faint); white-space: pre; overflow: hidden; }
+.scene-card .ascii-orb__cap .on { font-weight: 700; }
+.scene-card .ascii-orb__cap--real :is(.ascii-orb__gap, .ascii-orb__cap-1, .ascii-orb__cap-2, .ascii-orb__cap-3) { display: none; }
+.scene-card .ascii-orb__cap .ascii-orb__cap-0 { color: var(--accent); }
+.scene-card .ascii-orb__cap .ascii-orb__cap-0.on { color: var(--attack); }
+.scene-card .ascii-orb__cap .ascii-orb__cap-1.on { color: var(--detect); }
+.scene-card .ascii-orb__cap .ascii-orb__cap-2.on, .scene-card .ascii-orb__cap .ascii-orb__cap-3.on { color: var(--respond); }
+.scene-card .ascii-orb__cap a { text-decoration: none; }
+.scene-card .ascii-orb__cap a:hover { text-decoration: underline; }
+.scene-card .ascii-orb__pause { margin: 0 0 0 auto; padding: 0; border: 0; background: none; font: inherit; color: var(--text-faint); cursor: pointer; }
+.scene-card .ascii-orb__pause::before { content: "["; } .scene-card .ascii-orb__pause::after { content: "]"; }
+.scene-card .ascii-orb__pause:hover, .scene-card .ascii-orb__pause:focus-visible { color: var(--accent-ink); background: var(--accent); border-radius: var(--radius-sm); outline: none; }
+.scene-card .ascii-orb__pause[hidden] { display: none; }
+.scene-card .ascii-orb__log { display: none; }
+
+/* ---------- the pages from work: bridge, Flota, labs (base.ts) ---------- */
+.scene-card .ascii-hero { position: relative; user-select: none; -webkit-user-select: none; }
+.scene-card .ascii-hero[hidden] { display: none; }
+.scene-card .ascii-hero__scene { position: relative; width: var(--hero-sw, 100%); height: var(--hero-h); cursor: pointer; contain: strict; }
+.scene-card .ascii-hero--still .ascii-hero__scene { cursor: default; }
+.scene-card .ascii-hero__l { position: absolute; left: 0; top: 0; margin: 0; padding: 0; border: 0; background: none; font: inherit; line-height: var(--row); white-space: pre; overflow: visible; pointer-events: none; }
+.scene-card .ascii-hero__far { color: var(--sc-far); }
+.scene-card .ascii-hero__wire { color: var(--sc-wire); }
+.scene-card .ascii-hero__g0 { color: var(--sc-g0); }
+.scene-card .ascii-hero__g1 { color: var(--sc-g1); }
+.scene-card .ascii-hero__g2 { color: var(--sc-g2); }
+.scene-card .ascii-hero__g3 { color: var(--sc-g3); }
+.scene-card .ascii-hero__g4 { color: var(--sc-g4); }
+.scene-card .ascii-hero__label { color: var(--text-faint); }
+.scene-card .ascii-hero__entry { color: var(--role-entry); font-weight: 700; }
+.scene-card .ascii-hero__warn { color: var(--detect); }
+.scene-card .ascii-hero__lab { color: var(--role-lab, #c08af2); }
+.scene-card .ascii-hero__bad { color: var(--attack); }
+.scene-card .ascii-hero__hot { color: var(--sc-hot); font-weight: 700; }
+/* The caption a row of its own under a rule, the card's last: the phases, the pause control at the
+ * row's end. The log's lines are not in the card. */
+.scene-card .ascii-hero__cap { display: flex; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border); color: var(--text-faint); white-space: pre; overflow: hidden; }
+.scene-card .ascii-hero__cap .on { font-weight: 700; color: var(--accent); }
+.scene-card .ascii-hero__pause { margin: 0 0 0 auto; padding: 0; border: 0; background: none; font: inherit; color: var(--text-faint); cursor: pointer; }
+.scene-card .ascii-hero__pause::before { content: "["; } .scene-card .ascii-hero__pause::after { content: "]"; }
+.scene-card .ascii-hero__pause:hover, .scene-card .ascii-hero__pause:focus-visible { color: var(--accent-ink); background: var(--accent); border-radius: var(--radius-sm); outline: none; }
+.scene-card .ascii-hero__pause[hidden] { display: none; }
+.scene-card .ascii-hero__log { display: none; }
+
+/* ---------- the lab (lab-hero.ts) ---------- */
+/* The scene, the rules' table under it, then the caption a row of its own under a rule, the card's
+ * last; the caption's first word the link to the run (on /lab/). */
+.scene-card .lab-scene { position: relative; display: flex; flex-direction: column; width: auto; margin: 0; user-select: none; -webkit-user-select: none; }
+.scene-card .lab-scene[hidden] { display: none; }
+.scene-card .lab-scene__scene { position: relative; width: var(--scene-w); height: calc(var(--scene-h) * var(--row)); cursor: pointer; contain: strict; background: none; }
+.scene-card .lab-scene--still .lab-scene__scene { cursor: default; }
+.scene-card .lab-scene__l { position: absolute; left: 0; top: 0; margin: 0; font: inherit; line-height: var(--row); white-space: pre; pointer-events: none; }
+.scene-card .lab-scene__far { color: var(--sc-far); }
+.scene-card .lab-scene__wire { color: var(--sc-wire); }
+.scene-card .lab-scene__name { color: var(--text-muted); }
+.scene-card .lab-scene__g0 { color: var(--sc-g0); }
+.scene-card .lab-scene__g1 { color: var(--sc-g1); }
+.scene-card .lab-scene__g2 { color: var(--sc-g2); }
+.scene-card .lab-scene__g3 { color: var(--sc-g3); }
+.scene-card .lab-scene__g4 { color: var(--sc-g4); }
+.scene-card .lab-scene__detect { color: var(--detect); }
+.scene-card .lab-scene__detectDim { color: var(--sc-detect-dim); }
+.scene-card .lab-scene__attack { color: var(--attack); font-weight: 700; }
+.scene-card .lab-scene__threat { color: var(--sc-threat); }
+.scene-card .lab-scene__beacon { color: var(--role-entry); font-weight: 700; }
+.scene-card .lab-scene__cap { order: 1; display: flex; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border); color: var(--text-faint); white-space: pre; overflow: hidden; }
+.scene-card .lab-scene__cap .on { font-weight: 700; color: var(--text); }
+.scene-card .lab-scene__cap--real :is(.lab-scene__gap, .lab-scene__cap-1, .lab-scene__cap-2, .lab-scene__cap-3) { display: none; }
+.scene-card .lab-scene__cap .lab-scene__cap-0 { color: var(--accent); }
+.scene-card .lab-scene__cap .lab-scene__cap-1.on, .scene-card .lab-scene__cap .lab-scene__cap-2.on { color: var(--detect); }
+.scene-card .lab-scene__cap .lab-scene__cap-3.on { color: var(--attack); }
+.scene-card .lab-scene__cap a { text-decoration: none; }
+.scene-card .lab-scene__cap a:hover { text-decoration: underline; }
+.scene-card .lab-scene__pause { margin: 0 0 0 auto; padding: 0; border: 0; background: none; font: inherit; color: var(--text-faint); cursor: pointer; }
+.scene-card .lab-scene__pause::before { content: "["; } .scene-card .lab-scene__pause::after { content: "]"; }
+.scene-card .lab-scene__pause:hover, .scene-card .lab-scene__pause:focus-visible { color: var(--accent-ink); background: var(--accent); border-radius: var(--radius-sm); outline: none; }
+.scene-card .lab-scene__pause[hidden] { display: none; }
+/* The rules' table: a row a rule, a mark a copy (caught, missed, in the incident), what it came to. */
+.scene-card .lab-scene__rules { margin: 12px 0 0; padding: 0; height: calc(3 * var(--row)); font: inherit; line-height: var(--row); color: var(--text-faint); white-space: pre; overflow: hidden; }
+.scene-card .lab-scene__rule { color: var(--text-muted); }
+.scene-card .lab-scene__mark--hit { color: var(--accent); font-weight: 700; }
+.scene-card .lab-scene__mark--miss { color: var(--attack); font-weight: 700; }
+.scene-card .lab-scene__mark--tie { color: var(--attack); }
+.scene-card .lab-scene__tally { color: var(--text-muted); }

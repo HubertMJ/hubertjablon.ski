@@ -1,7 +1,6 @@
 // Builds src/ into dist/: content-hashed JS and CSS under dist/site-assets/, every page with the hashed
-// names substituted, and static/ copied as-is. "The way in" diagram on the landing page is drawn here
-// from src/diagram (model.ts, layout.ts): its two SVGs go into the page, its traffic's routes into the
-// stylesheet. The hashed names let nginx serve /site-assets/* as
+// names substituted, and static/ copied as-is. The landing page's map ("the way in") is drawn here
+// from src/diagram (model.ts, layout.ts): its two SVGs go into the page. The hashed names let nginx serve /site-assets/* as
 // immutable for a year while the pages are revalidated on every visit.
 //
 //   node scripts/build.mjs                  into dist/
@@ -28,15 +27,6 @@ async function loadDiagram() {
 }
 const diagram = await loadDiagram();
 
-/** styles.css's `@import "entry-traffic.css"`: the diagram's traffic routes, generated. */
-const trafficPlugin = {
-  name: "entry-traffic",
-  setup(build) {
-    build.onResolve({ filter: /^entry-traffic\.css$/ }, () => ({ path: "entry-traffic.css", namespace: "diagram" }));
-    build.onLoad({ filter: /.*/, namespace: "diagram" }, () => ({ contents: diagram.trafficCss(), loader: "css" }));
-  },
-};
-
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "site-assets"), { recursive: true });
 
@@ -54,17 +44,16 @@ const common = {
   loader: { ".woff2": "file", ".svg": "file" },
   assetNames: "[name]-[hash]",
   logLevel: "warning",
-  plugins: [trafficPlugin],
 };
 // theme.ts is a classic render-blocking script and the stylesheet is a stylesheet: one IIFE build. The
 // page's own script is a module, built as ESM with splitting so that anything it only import()s on
 // demand is a chunk of its own, fetched then and never on a normal visit.
 const results = [
-  await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css", "src/terminal/terminal.css"], format: "iife" }),
+  await esbuild.build({ ...common, entryPoints: ["src/theme.ts", "src/styles.css", "src/screens.css", "src/terminal/terminal.css"], format: "iife" }),
   await esbuild.build({ ...common, entryPoints: ["src/landing.ts"], format: "esm", splitting: true, chunkNames: "[name]-[hash]" }),
 ];
 
-const names = { "diagram.wide": diagram.svg(diagram.wide()), "diagram.narrow": diagram.svg(diagram.narrow()), "diagram.panel": diagram.panel() };
+const names = { "diagram.strip": diagram.svg(diagram.strip()), "diagram.fold": diagram.svg(diagram.fold()), "diagram.column": diagram.svg(diagram.column()) };
 for (const [file, meta] of results.flatMap((r) => Object.entries(r.metafile.outputs))) {
   if (!meta.entryPoint) continue;
   const ext = file.endsWith(".css") ? "css" : "js";

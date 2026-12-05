@@ -11,6 +11,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site-assets/{{styles.css}}">
+<link rel="stylesheet" href="/site-assets/{{screens.css}}">
 <link rel="stylesheet" href="/site-assets/{{terminal.css}}">
 <script src="/site-assets/{{theme.js}}"></script>
 <script type="module" src="/site-assets/{{landing.js}}"></script>
@@ -41,115 +42,312 @@
 
 <main id="main" tabindex="-1" class="landing">
 
-  <section class="hero landing-hero" id="top" aria-labelledby="hero-title">
-    <div class="wrap">
-      <p class="eyebrow">Cyber security engineer · Rzeszów, Poland</p>
-      <h1 id="hero-title">Hubert Jabłoński</h1>
-      <p class="hero__lead">I build systems that <strong>defend themselves</strong> and detection that <strong>still holds when the attacker changes things</strong>. Two of them are below, both running live, next to four I built and run at work.</p>
-      <div class="hero-scene" id="hero-scene"></div>
-    </div>
-  </section>
-
-  <section class="section landing-projects" id="projects" aria-labelledby="projects-title" data-group="landing">
-    <div class="wrap">
-      <header class="section__head">
-        <p class="eyebrow">Projects</p>
-        <h2 id="projects-title">What I have built</h2>
-        <p class="section__lead">The last four are systems I built and run at work. Their code isn't public, so their pages are mock-ups and descriptions written for this site.</p>
-      </header>
-      <ul class="cards" role="list">
-        <li class="card card--live" data-title="live">
-          <p class="card__status"><span class="card__dot" aria-hidden="true"></span>Live</p>
-          <h3 class="card__title"><a href="/cluster/">Self-defending cluster</a></h3>
-          <p class="card__lead">A hardened k3s cluster you can attack from your browser. Falco detects, Falco Talon terminates or quarantines the pod, and an OpenSearch SIEM on its own VM correlates what happened. Everything is deployed from git.</p>
-          <p class="card__tags">k3s · Cilium · Argo CD · Kyverno · Falco · OpenSearch · cosign</p>
-          <p class="card__actions"><a class="btn btn--primary" href="/cluster/">Attack it</a> <a class="btn btn--ghost" href="/cluster/#how">How it works</a></p>
-        </li>
-        <li class="card card--live" data-title="live">
-          <p class="card__status"><span class="card__dot" aria-hidden="true"></span>Live</p>
-          <h3 class="card__title"><a href="/lab/">Detection lab</a></h3>
-          <p class="card__lead">An incident generator writes ATT&amp;CK scenarios as the Windows events they would leave. The first one: four copies of one program, each with a new hash and a new name. Which rules still catch them, and do they add up to one incident?</p>
-          <p class="card__tags">Sigma · OpenSearch Alerting · Sysmon · MITRE ATT&amp;CK</p>
-          <p class="card__actions"><a class="btn btn--ghost" href="/lab/">Open the lab</a></p>
-        </li>
-        <li class="card card--work" data-title="mock-up">
-          <p class="card__status">Mock-up</p>
-          <h3 class="card__title"><a href="/work/vllm/">Multi-GPU LLM deployment manager</a></h3>
-          <p class="card__lead">Several vLLM engines on one four-GPU host behind one OpenAI-compatible endpoint: memory admitted from measured profiles, models booked in advance, cold starts the client never sees. Here as a clickable mock-up on made-up data.</p>
-          <p class="card__tags">vLLM · Docker · FastAPI · React</p>
-          <p class="card__actions"><a class="btn btn--ghost" href="/work/vllm/">Open the mock-up</a></p>
-        </li>
-        <li class="card card--work" data-title="how it works">
-          <p class="card__status">How it works</p>
-          <h3 class="card__title"><a href="/work/bridge/">Git forge ⇄ AI agent bridge</a></h3>
-          <p class="card__lead">Mention an AI agent in an issue or a pull request and the answer comes back in the same thread. A queue, isolated runs, usage limits, checkpoints and review passes keep it unattended and in bounds.</p>
-          <p class="card__tags">Webhooks · Claude Code · Python · SSE</p>
-          <p class="card__actions"><a class="btn btn--ghost" href="/work/bridge/">How it works</a></p>
-        </li>
-        <li class="card card--work" data-title="tool">
-          <p class="card__status">Tool</p>
-          <h3 class="card__title"><a href="/work/flota/">Flota</a></h3>
-          <p class="card__lead">A fleet of AI coding sessions for one project: a manager that can only delegate, sections in their own terminals, and a guard that holds the account's usage limits without spending a token. Built and used on a real project, then rewritten from scratch as a general tool; the source goes public once it has been tested on more projects.</p>
-          <p class="card__tags">Bash · tmux · Claude Code · Python</p>
-          <p class="card__actions"><a class="btn btn--ghost" href="/work/flota/">How it works</a></p>
-        </li>
-        <li class="card card--work" data-title="how it works">
-          <p class="card__status">How it works</p>
-          <h3 class="card__title"><a href="/work/labs/">Training labs behind one address</a></h3>
-          <p class="card__lead">Two hundred cloned training labs, each with the same addresses inside, reached through one address: the port says which lab and which machine, and two layers of NAT take the connection there. A reservation tool builds a lab from templates on demand.</p>
-          <p class="card__tags">Proxmox · pfSense · VLANs · NAT · Guacamole · Cloudflare Tunnel</p>
-          <p class="card__actions"><a class="btn btn--ghost" href="/work/labs/">How it works</a></p>
-        </li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section" id="entry" aria-labelledby="entry-title" data-group="landing">
-    <div class="wrap">
-      <header class="section__head">
-        <p class="eyebrow">The way in</p>
-        <h2 id="entry-title">How a request reaches this site</h2>
-        <p class="section__lead">Every page here comes through one door: Cloudflare, a tunnel the VM dials out to, and a gateway that sends each path to the project that owns it. Each project is its own repository, built and signed by its own CI, and deployed to the same cluster from git.</p>
-      </header>
-      <figure class="entry-figure" data-title="the way in">
-        {{diagram.wide}}
-        {{diagram.narrow}}
-        {{diagram.panel}}
-        <figcaption class="small">Green: this site. Orange: the self-defending cluster. Violet: the detection lab. Rose: the pages from work, mock-ups and descriptions in their own image. The small line under each is the repository it is built from. A box with an arrow opens its page; the dot marks the one you are on.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="section" id="about" aria-labelledby="about-title" data-group="landing">
-    <div class="wrap">
-      <header class="section__head">
-        <p class="eyebrow">About</p>
-        <h2 id="about-title">About me</h2>
-      </header>
-      <div class="about__grid">
-      <div class="about__text">
-      <div class="prose">
-        <p>I have been a Cyber Security Engineer at SecureVisio in Rzeszów, Poland, since March 2020. I started on the detection side: writing SIEM correlation rules based on MITRE ATT&amp;CK techniques, generating events and reading the logs to see what a rule really catches, and turning that into incident-handling scenarios for SOC teams. I love automating things: if I have done something twice, the third time a script does it.</p>
-        <p>Much of my work today is building with AI. I created a workflow that uses AI to convert publicly available compliance rules based on NIST recommendations into a format SecureVisio can import. The compliance rules and reports it produced ship with the application. Now I am designing a broader workflow in which AI builds the product's content: compliance, scenarios, integrations and parsers. I am also building an MCP module that lets AI work with SecureVisio directly.</p>
-        <p>Alongside that I look after the platform around the product. I designed a system that builds demo environments on demand, keep the SecureVisio demo platform running, integrate external applications through its REST API and write the guides for both. I turn what the product needs into requirements that developers build changes from, and track down and test what goes wrong. Under it all are the internal environments I run, from the hardware in the server room up, and the tools I write for the team: PowerShell scripts, test tooling and the CI/CD pipelines that build them.</p>
-        <p>At home I run a homelab on a Proxmox server, and this site lives there too: the k3s cluster that defends itself in public and the OpenSearch SIEM that watches it, each in its own VLAN, with a Cloudflare Tunnel as the only way in from the internet. Around them run the everyday services: Home Assistant, my own DNS and reverse proxy, a Grafana, Loki and VictoriaMetrics monitoring stack fed by NetFlow and UniFi metrics, CrowdSec, and Immich for photos.</p>
+<section class="t3" id="projects" aria-labelledby="projects-title">
+  <!-- Three parts and no more: the map across the top (the way in; a box opens its screen and the dot
+       marks the one showing), the list down the left (every screen, the current one marked), and the
+       screen. One way to go to a project's own page: the green "Open the project page" button.
+       A phone has the same parts: the map folded in two rows (and folded away until asked for), the list
+       on Home, the bar of tabs. -->
+  <div class="t3__frame" data-term data-cur="home" id="top" data-title="hubertjablon.ski">
+    <div class="t3__map">
+      <!-- A phone: the map folded away into one line until asked for: the hops as words, a request
+           hopping along them, and the route of the screen showing as the lit box at its end. -->
+      <button type="button" class="t3__fold" aria-expanded="false" aria-controls="t3-map">
+        <span class="t3__path" aria-hidden="true"><i class="t3__you">you</i><b></b><i>edge</i><b class="t"></b><i>tunnel</i><b></b><i>gateway</i><b></b><em class="t3__dest">/</em></span>
+        <span class="t3__tip" aria-hidden="true">the way in · a box opens its screen</span>
+        <span class="t3__cta">map<span class="visually-hidden"> of how a request gets here</span><span class="t3__chev" aria-hidden="true"></span></span>
+      </button>
+      <div class="t3__mapin" id="t3-map">
+        {{diagram.strip}}
+        {{diagram.fold}}
+        {{diagram.column}}
       </div>
-      <h3 class="about__sub" id="skills">What I work with</h3>
-      <ul class="skills" role="list" data-title="what I work with">
-        <li>Kubernetes (k3s)</li>
-        <li>SecureVisio</li>
-        <li>SIEM correlation rules</li>
-        <li>MITRE ATT&amp;CK</li>
-        <li>AI workflows &amp; MCP</li>
-        <li>REST API integrations</li>
-        <li>Ansible</li>
-        <li>GitHub Actions</li>
-        <li>PowerShell</li>
-        <li>Proxmox</li>
-        <li>Grafana, Loki &amp; VictoriaMetrics</li>
-      </ul>
+    </div>
+    <nav class="t3__list" aria-label="Screens of this page">
+        <ul><li><a href="#w-home" data-win="home" aria-current="page"><b>Home</b></a></li></ul>
+        <h3>This site</h3>
+        <ul><li><a href="#w-way" data-win="way"><i>Visitor → Gateway</i><b>How a request gets here</b><span>Hop by hop, with two checks.</span></a></li><li><a href="#w-site" data-win="site"><i>/ · two checks</i><b>This site, checked</b><span>Two claims, each with its command.</span></a></li></ul>
+        <h3>Projects</h3>
+        <ul><li><a href="#w-cluster" data-win="cluster" class="is-live"><i>/cluster/</i><b>Self-defending cluster</b><span>A hardened k3s cluster you can attack from your browser.</span></a></li><li><a href="#w-lab" data-win="lab" class="is-live"><i>/lab/</i><b>Detection lab</b><span>What a SIEM still catches when the hash and the name keep changing.</span></a></li><li class="t3__grp"><a href="#w-work" data-win="work"><i>/work/ · 4 pages</i><b>Work pages</b><span>Built and run at work.</span></a><ul class="t3__sub"><li><a href="#w-vllm" data-win="vllm"><i>vllm/</i><b>Multi-GPU LLM manager</b><span>Several vLLM engines on a four-GPU host behind one endpoint.</span></a></li><li><a href="#w-bridge" data-win="bridge"><i>bridge/</i><b>Git forge ⇄ AI bridge</b><span>Mention an AI agent in an issue; it answers in the same thread.</span></a></li><li><a href="#w-flota" data-win="flota"><i>flota/</i><b>Flota</b><span>A fleet of AI coding sessions for one project.</span></a></li><li><a href="#w-labs" data-win="labs"><i>labs/</i><b>Training labs</b><span>Two hundred cloned training labs reached through one address.</span></a></li></ul></li></ul>
+    </nav>
+    <p class="t3__crumb"><a href="#w-home"><span aria-hidden="true">←</span> Home</a><span aria-hidden="true">swipe for the next screen</span></p>
+    <div class="jp__body">
+
+        <article class="jw s3 s3--home is-on" id="w-home" data-w="home" data-title="Home" tabindex="-1">
+          <div class="s3__who">
+            <p class="eyebrow">Cyber security engineer · Rzeszów, Poland</p>
+            <h1>Hubert Jabłoński</h1>
+            <p class="l-lead">I build systems that <strong>defend themselves</strong> and detection that <strong>still holds when the attacker changes things</strong>.</p>
+          </div>
+          <div class="s3__pages">
+            <h2 class="s3__label" id="projects-title">Six projects <span>· two running live, four built and run at work (their code isn't public)</span></h2>
+            <ul class="pg">
+            <li class="r-cluster"><span class="pg__t"><b>Self-defending cluster</b><span>A hardened k3s cluster you can attack from your browser.</span></span><span class="status status--live">Live</span><a class="go go--row" href="/cluster/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/cluster/</span></a></li>
+            <li class="r-lab"><span class="pg__t"><b>Detection lab</b><span>What a SIEM still catches when the hash and the name keep changing.</span></span><span class="status status--live">Live</span><a class="go go--row" href="/lab/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/lab/</span></a></li>
+            <li class="r-work"><span class="pg__t"><b>Multi-GPU LLM deployment manager</b><span>Several vLLM engines on a four-GPU host behind one endpoint.</span></span><span class="status status--work">Mock-up</span><a class="go go--row" href="/work/vllm/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/vllm/</span></a></li>
+            <li class="r-work"><span class="pg__t"><b>Git forge ⇄ AI agent bridge</b><span>Mention an AI agent in an issue; it answers in the same thread.</span></span><span class="status status--work">How it works</span><a class="go go--row" href="/work/bridge/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/bridge/</span></a></li>
+            <li class="r-work"><span class="pg__t"><b>Flota</b><span>A fleet of AI coding sessions for one project.</span></span><span class="status status--work">Tool</span><a class="go go--row" href="/work/flota/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/flota/</span></a></li>
+            <li class="r-work"><span class="pg__t"><b>Training labs behind one address</b><span>Two hundred cloned training labs reached through one address.</span></span><span class="status status--work">How it works</span><a class="go go--row" href="/work/labs/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/labs/</span></a></li>
+            </ul>
+          </div>
+        </article>
+        <article class="jw s3 s3--way r-way" id="w-way" data-w="way" data-title="The way in" tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <h2>How a request reaches this site</h2>
+              <p class="s3__one">The map above shows the path. This is what each stop on it does, with a command for the two you can check from outside.</p>
+            </div>
+          </header>
+          <div class="s3__text">
+            <ol class="hops">
+            <li><b>Visitor</b><p>Your browser asks for a page over HTTPS. It is talking to Cloudflare: this site has no address of its own on the internet.</p></li>
+            <li><b>Cloudflare edge</b><p>TLS and a WAF, and the only address the internet sees. Behind it, my router and host firewall have no open inbound port.</p>
+              <div class="chk__cmd"><pre tabindex="0">dig +short hubertjablon.ski</pre><button type="button" class="chk__copy" data-copy>copy</button></div>
+              <details class="chk__out"><summary>run it yourself · what it printed on 30 Nov 2026</summary>
+<pre>188.114.96.0
+188.114.97.0</pre>
+                <p class="chk__note">Both are in 188.114.96.0/20, a range Cloudflare publishes as its own; the last number varies between queries. The firewall drops input by default: <a href="https://github.com/HubertMJ/self-defending-portfolio/tree/main/ansible/roles/firewall/">roles/firewall/</a>.</p>
+              </details></li>
+            <li><b>cloudflared ×2</b><p>Two replicas in the cluster dial out to Cloudflare and hold the connection; your request comes back down it, then to the gateway over verified TLS. <a href="https://github.com/HubertMJ/self-defending-portfolio/tree/main/cluster/infra/cloudflared/">cloudflared/</a></p></li>
+            <li><b>Cilium Gateway</b><p>TLS again, with a Let's Encrypt certificate. Here the projects part ways, each path to the service that owns it. <a href="https://github.com/HubertMJ/self-defending-portfolio/tree/main/cluster/infra/gateway/">gateway/</a></p>
+              <div class="chk__cmd"><pre tabindex="0">curl -sI https://hubertjablon.ski/ | <span class="nb">grep -iE</span> '^(server|x-envoy)'</pre><button type="button" class="chk__copy" data-copy>copy</button></div>
+              <details class="chk__out"><summary>run it yourself · what it printed on 30 Nov 2026</summary>
+<pre>server: cloudflare
+x-envoy-upstream-service-time: 0</pre>
+                <p class="chk__note">One answer, both ends of the path: Cloudflare's edge served it, and the Envoy that Cilium runs as the gateway timed the pod behind it (the number is milliseconds and varies).</p>
+              </details></li>
+          </ol>
+          
+          </div>
+          <div class="s3__text">
+            <h3 class="s3__label">Routes at the gateway <span>· each path belongs to one project, built from its own repository</span></h3>
+            
+          <ul class="hops__routes">
+            <li class="r-site"><a href="#w-site"><code>/</code><b>This site</b><i>hubertjablon.ski</i></a></li>
+            <li class="r-cluster"><a href="#w-cluster"><code>/cluster/</code><b>Self-defending cluster</b><i>self-defending-portfolio</i></a></li>
+            <li class="r-cluster"><a href="/cluster/#how"><code>/cluster/api</code><b>Cluster API</b><i>self-defending-portfolio</i></a></li>
+            <li class="r-lab"><a href="#w-lab"><code>/lab/</code><b>Detection lab</b><i>detection-lab</i></a></li>
+            <li class="r-work"><a href="#w-vllm"><code>/work/</code><b>Four pages from work</b><i>work-mockups</i></a></li>
+          </ul>
+          </div>
+        </article>
+        <article class="jw s3 s3--site r-site" id="w-site" data-w="site" data-title="This site, checked" tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><code>/</code></p>
+              <h2>This site, checked</h2>
+              <p class="s3__one">Two claims about hubertjablon.ski, each with the command that checks it: what answers your request, and what that is built from.</p>
+            </div>
+          </header>
+          <div class="s3__text">
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>No cookies, nothing from a third party, and scripts can't write HTML into the page.</p>
+            <div class="chk__cmd"><pre tabindex="0">curl -sI https://hubertjablon.ski/ | <span class="nb">grep -iE</span> 'content-security-policy|set-cookie'</pre><button type="button" class="chk__copy" data-copy>copy</button></div>
+            <details class="chk__out"><summary>run it yourself · what it printed on 30 Nov 2026</summary>
+<pre>content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'</pre>
+              <p class="chk__note">One policy and no <code>set-cookie</code> line. Everything is <code>'self'</code> or <code>'none'</code>; the last two directives are Trusted Types with no policy allowed.</p>
+            </details>
+          </div>
+          </div>
+          <div class="s3__text">
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>This page is served from an image built and signed in public CI, and the cluster admits nothing else.</p>
+            <div class="chk__cmd"><pre tabindex="0">cosign verify \
+--certificate-oidc-issuer https://token.actions.githubusercontent.com \
+--certificate-identity-regexp '^https://github\.com/<wbr>HubertMJ/<wbr>hubertjablon\.ski/\.github/<wbr>workflows/<wbr>build-image\.yml@refs/<wbr>heads/<wbr>main$' \
+ghcr.io/<wbr>hubertmj/<wbr>hubertjablon.ski/<wbr>site@sha256:6ae5615ec486324d09097a7b8079616836ef35cb67dcb4b2468a084f767b32da</pre><button type="button" class="chk__copy" data-copy>copy</button></div>
+            <details class="chk__out"><summary>run it yourself · what cosign 3.1.6 printed on 30 Nov 2026</summary>
+<pre>Verification for ghcr.io/hubertmj/hubertjablon.ski/site@sha256:6ae5615e… --
+The following checks were performed on each of these signatures:
+  - The cosign claims were validated
+  - Existence of the claims in the transparency log was verified offline
+  - The code-signing certificate was verified using trusted certificate authority certificates</pre>
+              <p class="chk__note">The digest is the one pinned in git on 30 Nov 2026 (<a href="https://github.com/HubertMJ/self-defending-portfolio/blob/main/cluster/infra/site/kustomization.yaml">site/kustomization.yaml</a>). The admission policy that makes the same check is in <a href="https://github.com/HubertMJ/self-defending-portfolio/tree/main/cluster/infra/kyverno-policies/">kyverno-policies/</a>.</p>
+            </details>
+          </div>
+            <p class="tags">unprivileged nginx · read-only filesystem · Trivy gate · SPDX SBOM · cosign keyless · Kyverno admission</p>
+          </div>
+        </article>
+        <article class="jw s3 s3--proj r-cluster" id="w-cluster" data-w="cluster" data-title="Self-defending cluster" data-scene-host tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><span class="status status--live">Live</span><code>/cluster/</code></p>
+              <h2>Self-defending cluster</h2>
+              <p class="s3__one">A hardened k3s cluster you can attack from your browser.</p>
+            </div>
+            <a class="go" href="/cluster/"><span class="go__l">Open the project page <span aria-hidden="true">→</span></span><span class="go__u">hubertjablon.ski/cluster/ · attack it there</span></a>
+          </header>
+          <div class="s3__pic">
+            <div class="s3__scene" data-scene="cluster"></div>
+          </div>
+          <div class="s3__text">
+            <ol class="steps"><li><b>attack</b><span>You start a real attack on a sandbox pod, from the page.</span></li><li><b>detect</b><span>Falco sees the syscalls and raises an alert.</span></li><li><b>respond</b><span>Falco Talon deletes or quarantines the pod; a new one starts.</span></li><li><b>record</b><span>The SIEM on its own VM indexes what happened.</span></li></ol>
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>A shell in a sandbox pod gets the pod deleted within seconds, with no one in the loop.</p>
+            <div class="chk__cmd"><pre tabindex="0">curl -s https://hubertjablon.ski/<wbr>cluster/<wbr>api/<wbr>stats | <span class="nb">jq -c</span> '{runs, unanswered, response_ms}'</pre><button type="button" class="chk__copy" data-copy>copy</button></div>
+            <details class="chk__out"><summary>run it yourself · what it printed on 30 Nov 2026</summary>
+<pre>{"runs":104,"unanswered":0,"response_ms":{"last":36,"p50":31,"min":17,"max":63}}</pre>
+              <p class="chk__note">The cluster's own count since 3 Oct 2026: 104 attack runs, no detection left without a response, and the time from Falco's alert to Talon's action in milliseconds. It is the cluster reporting on itself; the stronger check is to attack it.</p>
+            </details>
+          </div>
+            <p class="s3__more"><a href="/cluster/#how">How the cluster works <span aria-hidden="true">→</span></a></p>
+            <p class="tags">k3s · Cilium · Argo CD · Kyverno · Falco · OpenSearch · cosign</p>
+          </div>
+        </article>
+        <article class="jw s3 s3--proj r-lab" id="w-lab" data-w="lab" data-title="Detection lab" data-scene-host tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><span class="status status--live">Live</span><code>/lab/</code></p>
+              <h2>Detection lab</h2>
+              <p class="s3__one">What a SIEM still catches when every copy of a program has a new hash and a new name.</p>
+            </div>
+            <a class="go" href="/lab/"><span class="go__l">Open the project page <span aria-hidden="true">→</span></span><span class="go__u">hubertjablon.ski/lab/ · read the latest run there</span></a>
+          </header>
+          <div class="s3__pic">
+            <div class="s3__scene" data-scene="lab"></div>
+          </div>
+          <div class="s3__text">
+            <ol class="steps"><li><b>run</b><span>Four copies of one program run on a VM, each with a new hash.</span></li><li><b>detect</b><span>The rules run over the Sysmon events each copy left.</span></li><li><b>correlate</b><span>The hash rule catches one copy; rules on behaviour catch the rest.</span></li><li><b>one incident</b><span>The alerts are tied together into a single incident.</span></li></ol>
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>A rule on a known hash catches one copy of four; rules on behaviour catch the rest, as one incident.</p>
+            <div class="chk__cmd"><pre tabindex="0">curl -s https://hubertjablon.ski/<wbr>cluster/<wbr>api/<wbr>lab/<wbr>latest | <span class="nb">jq -c</span> '(.variants[] | [.n, .caught_by_hash, .findings[].rule]), .counters'</pre><button type="button" class="chk__copy" data-copy>copy</button></div>
+            <details class="chk__out"><summary>run it yourself · what the run of 30 Nov 2026, 03:00 UTC, printed</summary>
+<pre>[1,true,"lab-persistence-user-unit-from-tmp","ioc-lab-known-hash"]
+[2,false,"lab-persistence-user-unit-from-tmp","lab-polymorphic-beacon"]
+[3,false,"lab-persistence-user-unit-from-tmp"]
+[4,false,"lab-persistence-user-unit-from-tmp"]
+{"processes":4,"unique_hashes":4,"events":32,"findings":6,"incidents":1}</pre>
+              <p class="chk__note">One line per copy: its number, whether the hash rule caught it, and the rules that fired on it. Then the run's totals. The lab runs daily on a real isolated VM, so the run you get is a later one.</p>
+            </details>
+          </div>
+            <p class="tags">Sigma · OpenSearch Alerting · Sysmon · MITRE ATT&amp;CK</p>
+          </div>
+        </article>
+        <article class="jw s3 s3--work r-work" id="w-work" data-w="work" data-title="Work pages" tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><code>/work/</code><span class="s3__count">4 pages · work-mockups</span></p>
+              <h2>Work pages</h2>
+              <p class="s3__one">Four things I built and run at work. The code isn't public, so each has a page written for this site: a clickable mock-up or a walk through how it works. A name shows it here; "Open page" goes to it.</p>
+            </div>
+          </header>
+          <ul class="pg pg--work">
+            <li class="r-work"><a class="pg__t pg__t--link" href="#w-vllm"><b>Multi-GPU LLM deployment manager <span aria-hidden="true">›</span></b><span>Several vLLM engines on a four-GPU host behind one endpoint.</span></a><span class="status status--work">Mock-up</span><a class="go go--row" href="/work/vllm/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/vllm/</span></a></li>
+            <li class="r-work"><a class="pg__t pg__t--link" href="#w-bridge"><b>Git forge ⇄ AI agent bridge <span aria-hidden="true">›</span></b><span>Mention an AI agent in an issue; it answers in the same thread.</span></a><span class="status status--work">How it works</span><a class="go go--row" href="/work/bridge/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/bridge/</span></a></li>
+            <li class="r-work"><a class="pg__t pg__t--link" href="#w-flota"><b>Flota <span aria-hidden="true">›</span></b><span>A fleet of AI coding sessions for one project.</span></a><span class="status status--work">Tool</span><a class="go go--row" href="/work/flota/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/flota/</span></a></li>
+            <li class="r-work"><a class="pg__t pg__t--link" href="#w-labs"><b>Training labs behind one address <span aria-hidden="true">›</span></b><span>Two hundred cloned training labs reached through one address.</span></a><span class="status status--work">How it works</span><a class="go go--row" href="/work/labs/"><span class="go__l">Open page <span aria-hidden="true">→</span></span><span class="go__u">/work/labs/</span></a></li>
+          </ul>
+        </article>
+        <article class="jw s3 s3--proj r-work" id="w-vllm" data-w="vllm" data-title="Multi-GPU LLM deployment manager" tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><span class="status status--work">Mock-up</span><code>/work/vllm/</code></p>
+              <h2>Multi-GPU LLM deployment manager</h2>
+              <p class="s3__one">Several vLLM engines on one four-GPU host behind one OpenAI-compatible endpoint.</p>
+            </div>
+            <a class="go" href="/work/vllm/"><span class="go__l">Open the project page <span aria-hidden="true">→</span></span><span class="go__u">hubertjablon.ski/work/vllm/ · a clickable mock-up</span></a>
+          </header>
+          <div class="s3__pic">
+          <div class="vram" role="img" aria-label="A still from the mock-up: four GPUs of 96 GiB; GPU 0 holds qwen3-32b at 71.0 GiB, GPU 1 llama-3.3-70b-fp8 at 87.4, GPU 2 embed-8b at 22.1 and is blocked for a driver update, GPU 3 is empty.">
+            <p class="vram__h">GPU VRAM · gpu-host-1 · 4 × 96 GiB<span>still, made-up data</span></p>
+            <p class="vram__row"><b>GPU 0</b><span class="vram__bar w74"></span><i>71.0 / 96.0</i><em>qwen3-32b</em></p>
+            <p class="vram__row"><b>GPU 1</b><span class="vram__bar w91"></span><i>87.4 / 96.0</i><em>llama-3.3-70b-fp8</em></p>
+            <p class="vram__row"><b>GPU 2</b><span class="vram__bar w23"></span><i>22.1 / 96.0</i><em>embed-8b · blocked: driver update</em></p>
+            <p class="vram__row"><b>GPU 3</b><span class="vram__bar w0"></span><i>0.0 / 96.0</i><em>no residents</em></p>
+            <p class="vram__note">This project has no scene; its page is the mock-up itself.</p>
+          </div>
+          </div>
+          <div class="s3__text">
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>Several vLLM engines share one four-GPU host behind one endpoint, admitted by measured memory, with cold starts the client never sees.</p>
+            <p class="chk__none"># nothing to run: the code isn't public. What you can see is a clickable mock-up on made-up data.</p>
+          </div>
+            <p class="tags">vLLM · Docker · FastAPI · React</p>
+          </div>
+        </article>
+        <article class="jw s3 s3--proj r-work" id="w-bridge" data-w="bridge" data-title="Git forge ⇄ AI agent bridge" data-scene-host tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><span class="status status--work">How it works</span><code>/work/bridge/</code></p>
+              <h2>Git forge ⇄ AI agent bridge</h2>
+              <p class="s3__one">Mention an AI agent in an issue or a pull request; the answer comes back in the same thread.</p>
+            </div>
+            <a class="go" href="/work/bridge/"><span class="go__l">Open the project page <span aria-hidden="true">→</span></span><span class="go__u">hubertjablon.ski/work/bridge/ · how it works, in full</span></a>
+          </header>
+          <div class="s3__pic">
+            <div class="s3__scene" data-scene="bridge"></div>
+          </div>
+          <div class="s3__text">
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>Mentioning an AI agent in an issue or pull request gets the answer back in the same thread, unattended and within usage limits.</p>
+            <p class="chk__none"># nothing to run: the code isn't public. What you can see is a description of the pipeline.</p>
+          </div>
+            <p class="tags">Webhooks · Claude Code · Python · SSE</p>
+          </div>
+        </article>
+        <article class="jw s3 s3--proj r-work" id="w-flota" data-w="flota" data-title="Flota" data-scene-host tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><span class="status status--work">Tool</span><code>/work/flota/</code></p>
+              <h2>Flota</h2>
+              <p class="s3__one">A fleet of AI coding sessions for one project.</p>
+            </div>
+            <a class="go" href="/work/flota/"><span class="go__l">Open the project page <span aria-hidden="true">→</span></span><span class="go__u">hubertjablon.ski/work/flota/ · how it works, in full</span></a>
+          </header>
+          <div class="s3__pic">
+            <div class="s3__scene" data-scene="flota"></div>
+          </div>
+          <div class="s3__text">
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>A fleet of AI coding sessions runs one project: a manager that can only delegate, and a guard that holds the usage limits without spending a token.</p>
+            <p class="chk__none"># nothing to run yet: the source goes public once it has been tested on more projects. For now, a description with made-up fleets.</p>
+          </div>
+            <p class="tags">Bash · tmux · Claude Code · Python</p>
+          </div>
+        </article>
+        <article class="jw s3 s3--proj r-work" id="w-labs" data-w="labs" data-title="Training labs behind one address" data-scene-host tabindex="-1">
+          <header class="s3__head">
+            <div>
+              <p class="s3__meta"><span class="status status--work">How it works</span><code>/work/labs/</code></p>
+              <h2>Training labs behind one address</h2>
+              <p class="s3__one">Two hundred cloned training labs, the same addresses inside each, reached through one address.</p>
+            </div>
+            <a class="go" href="/work/labs/"><span class="go__l">Open the project page <span aria-hidden="true">→</span></span><span class="go__u">hubertjablon.ski/work/labs/ · how it works, in full</span></a>
+          </header>
+          <div class="s3__pic">
+            <div class="s3__scene" data-scene="labs"></div>
+          </div>
+          <div class="s3__text">
+          <div class="chk">
+            <p class="chk__claim"><b>claim</b>Two hundred cloned training labs with the same addresses inside are reached through one address, by port and two layers of NAT.</p>
+            <p class="chk__none"># nothing to run: the code isn't public. What you can see is a description with made-up addresses.</p>
+          </div>
+            <p class="tags">Proxmox · pfSense · VLANs · NAT · Guacamole · Cloudflare Tunnel</p>
+          </div>
+        </article>
+
+    </div>
+    <div class="jp__status">
+      <span class="st__now" aria-hidden="true"><b>Home</b><i>1/10</i></span><nav class="st__tabs" aria-label="Screens"><a class="st__tab" href="#w-home" data-win="home"><span class="st__n">0</span>Home</a><a class="st__tab" href="#w-way" data-win="way"><span class="st__n">1</span>Way in</a><a class="st__tab" href="#w-site" data-win="site"><span class="st__n">2</span>Checks</a><a class="st__tab" href="#w-cluster" data-win="cluster"><span class="st__n">3</span>Cluster</a><a class="st__tab" href="#w-lab" data-win="lab"><span class="st__n">4</span>Lab</a><a class="st__tab" href="#w-work" data-win="work"><span class="st__n">5</span>Work</a><a class="st__tab" href="#w-vllm" data-win="vllm"><span class="st__n">6</span>vLLM</a><a class="st__tab" href="#w-bridge" data-win="bridge"><span class="st__n">7</span>Bridge</a><a class="st__tab" href="#w-flota" data-win="flota"><span class="st__n">8</span>Flota</a><a class="st__tab" href="#w-labs" data-win="labs"><span class="st__n">9</span>Labs</a></nav><span class="jp__right" aria-hidden="true">← → switch · Esc home</span>
+    </div>
+  </div>
+</section>
+
+<section class="d2-about" id="about" aria-labelledby="about-title">
+  <div class="wrap d2-about__in">
+    <div>
+      <p class="dpath2"><code>/</code><span>hubertjablon.ski</span></p>
+      <h2 id="about-title">About me</h2>
+      <div class="more more--open">
+        <div class="more__in">
+          <div><h3>Detection</h3><p>I have been a Cyber Security Engineer at SecureVisio in Rzeszów since March 2020. I started on the detection side: SIEM correlation rules based on MITRE ATT&amp;CK, generating events and reading the logs to see what a rule really catches, and incident-handling scenarios for SOC teams.</p></div><div><h3>Building with AI</h3><p>Much of my work today. A workflow I created uses AI to convert public NIST-based compliance rules into a format SecureVisio imports; what it produced ships with the application. I am designing a broader one in which AI builds the product's content, and an MCP module that lets AI work with SecureVisio directly.</p></div><div><h3>The platform</h3><p>I designed the system that builds demo environments on demand, and I keep the demo platform and the internal environments running, from the hardware in the server room up. I write the team's tools and their CI/CD pipelines. If I have done something twice, the third time a script does it.</p></div><div><h3>At home</h3><p>A Proxmox server, where this site lives too: the k3s cluster that defends itself in public and the SIEM that watches it, each in its own VLAN, with a Cloudflare Tunnel as the only way in.</p></div>
+        </div>
       </div>
-      <aside class="card card--me elsewhere" aria-labelledby="elsewhere-title" data-title="elsewhere">
+    </div>
+    <aside>
+      <h3 class="eyebrow" id="skills">What I work with</h3>
+      <ul class="skills" data-title="what I work with"><li>Kubernetes (k3s)</li><li>SecureVisio</li><li>SIEM correlation rules</li><li>MITRE ATT&amp;CK</li><li>AI workflows &amp; MCP</li><li>REST API integrations</li><li>Ansible</li><li>GitHub Actions</li><li>PowerShell</li><li>Proxmox</li><li>Grafana, Loki &amp; VictoriaMetrics</li></ul>
+      <aside class="card card--me pelse" aria-labelledby="elsewhere-title" data-title="elsewhere">
         <p class="card__status">Elsewhere</p>
         <h3 class="card__title" id="elsewhere-title">Where else to find me</h3>
         <ul class="elsewhere__list" role="list">
@@ -176,10 +374,9 @@
           </li>
         </ul>
       </aside>
-      </div>
-    </div>
-  </section>
-
+    </aside>
+  </div>
+</section>
 </main>
 
 <footer class="site-footer">

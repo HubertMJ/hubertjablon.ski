@@ -1,5 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { diagramProblems } from "./diagram-check";
+
+/** A phone: the map is folded away until asked for; unfold it. */
+const unfold = async (page: Page): Promise<void> => { if (await page.locator(".t3__fold").isVisible()) await page.locator(".t3__fold").click(); };
+/** A project's page, opened by its screen's button (the one way there on a phone; Home's rows too on a desktop). */
+const openProject = async (page: Page, href: string): Promise<void> => {
+  const id = href === "/lab/" ? "lab" : href === "/cluster/" ? "cluster" : href.split("/")[2];
+  if (!page.url().endsWith(`#w-${id}`)) await page.goto(`/#w-${id}`);
+  await Promise.all([page.waitForURL(`**${href}`), page.locator(`.jw[data-w="${id}"] .s3__head .go`).click()]);
+};
 
 // This repository serves only the landing page (/). The detection lab (/lab/) and the cluster
 // (/cluster/) come from other repositories' images; the Gateway serves them at those same-origin
@@ -8,27 +17,31 @@ import { diagramProblems } from "./diagram-check";
 // live (a real served page, so it works in Firefox too, where route interception misses navigations).
 
 test.describe("landing page", () => {
-  test("the landing page lists both projects and sends the old single page's links on to /cluster/", async ({ page }) => {
+  test("Home lists the six projects, each with its page's link, and sends the old single page's links on to /cluster/", async ({ page }) => {
     await page.goto("/");
-    // Six equal project cards, in order: the two live ones, then four systems from work (under /work/).
-    await expect(page.locator("#projects .card")).toHaveCount(6);
-    expect(await page.locator("#projects .card__title a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/cluster/", "/lab/", "/work/vllm/", "/work/bridge/", "/work/flota/", "/work/labs/"]);
-    await expect(page.locator("#projects .card__status")).toHaveText(["Live", "Live", "Mock-up", "How it works", "Tool", "How it works"]);
-    expect(await page.locator("#projects .card__actions a:last-child").evaluateAll((as) => as.slice(2).map((a) => a.textContent))).toEqual(["Open the mock-up", "How it works", "How it works", "How it works"]);
-    await expect(page.locator("#work")).toHaveCount(0);
-    await expect(page.locator('.site-nav a[href="#work"]')).toHaveCount(0);
-    // Both projects are live now, so match each card by its link, not its status class.
-    await expect(page.locator('.card--live .card__title a[href="/cluster/"]')).toHaveCount(1);
-    await expect(page.locator('.card--live .card__title a[href="/lab/"]')).toHaveCount(1);
+    // Six rows, in order: the two live ones, then four systems from work (under /work/).
+    const rows = page.locator('.jw[data-w="home"] .pg li');
+    await expect(rows).toHaveCount(6);
+    expect(await rows.locator(".go").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/cluster/", "/lab/", "/work/vllm/", "/work/bridge/", "/work/flota/", "/work/labs/"]);
+    await expect(rows.locator(".status")).toHaveText(["Live", "Live", "Mock-up", "How it works", "Tool", "How it works"]);
+    // Every project's screen has the one green button to its page.
+    for (const [id, href] of [["cluster", "/cluster/"], ["lab", "/lab/"], ["vllm", "/work/vllm/"], ["bridge", "/work/bridge/"], ["flota", "/work/flota/"], ["labs", "/work/labs/"]]) {
+      await expect(page.locator(`.jw[data-w="${id}"] .s3__head .go`)).toHaveAttribute("href", href);
+    }
+    await expect(page.locator('a[href^="https://hubertjablon.ski/"]')).toHaveCount(0);
     await page.goto("/#verify");
     await expect(page).toHaveURL(/\/cluster\/#verify$/);
     await page.goto("/#about");
     await expect(page).toHaveURL(/\/#about$/);
+    // The old landing's "the way in" section is its screen now.
+    await page.goto("/#entry");
+    await expect(page).toHaveURL(/\/#w-way$/);
+    await expect.poll(() => page.locator("[data-term]").getAttribute("data-cur")).toBe("way");
   });
 
   test("About carries a card with my profiles elsewhere: three rows, each a whole-row link that leaves the site safely", async ({ page }) => {
     await page.goto("/");
-    const links = page.locator("#about .elsewhere a");
+    const links = page.locator("#about .elsewhere__list a");
     expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["https://github.com/HubertMJ", "https://www.linkedin.com/in/hubertmichalj/", "https://app.lfx.dev/u/hubertmj"]);
     for (const a of await links.all()) {
       await expect(a).toHaveAttribute("rel", "noopener noreferrer me");
@@ -38,17 +51,17 @@ test.describe("landing page", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
-  test("About lives here alone: the whole text and the tools; the old #skills link lands on them", async ({ page }) => {
+  test("About lives here alone, always open: four parts and the tools; the old #skills link lands on them", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#about .prose p")).toHaveCount(4);
-    await expect(page.locator("#about .prose p").first()).toHaveText(/ I love automating things: if I have done something twice, the third time a script does it\.$/);
+    await expect(page.locator("#about .more__in h3")).toHaveText(["Detection", "Building with AI", "The platform", "At home"]);
+    for (const p of await page.locator("#about .more__in p").all()) await expect(p).toBeVisible();
+    await expect(page.locator("#about details")).toHaveCount(0);
     await expect(page.locator("#about .skills li").first()).toHaveText("Kubernetes (k3s)");
     await expect(page.locator('a[href="/cluster/#about"]')).toHaveCount(0);
     await page.goto("/#skills");
     await expect(page).toHaveURL(/\/#skills$/);
     await expect(page.locator("#skills")).toBeInViewport();
   });
-
 });
 
 // The Gateway sends only / and /site-assets to this image (self-defending-portfolio,
@@ -68,7 +81,7 @@ test("every page loads its scripts and styles from /site-assets/ only", async ({
   }
 });
 
-// "The way in" diagram: every word clear of the boxes it is not in, every box name 10 units from its
+// The map of the way in: every word clear of the boxes it is not in, every box name 8 units from its
 // edges, every box inside its zone, no arrow through a box, no label on a line or another label, and
 // no horizontal scroll, at desktop and phone width.
 test("the entry diagram's words fit their boxes and nothing runs past the page", async ({ page }) => {
@@ -78,17 +91,17 @@ test("the entry diagram's words fit their boxes and nothing runs past the page",
     for (const svg of document.querySelectorAll<SVGSVGElement>("svg.entry-map")) {
       if (getComputedStyle(svg).display === "none") continue;
       const rects = [...svg.querySelectorAll<SVGRectElement>(".em-node rect")].map((e) => e.getBBox());
-      const zones = [...svg.querySelectorAll<SVGRectElement>(".em-zone rect")].map((e) => e.getBBox());
+      const zones = [...svg.querySelectorAll<SVGGraphicsElement>(".em-zone rect, .em-zone path")].map((e) => e.getBBox());
       for (const t of svg.querySelectorAll<SVGTextElement>("text")) {
         const b = t.getBBox();
         for (const r of rects) {
           const inside = b.x >= r.x && b.x + b.width <= r.x + r.width && b.y >= r.y && b.y + b.height <= r.y + r.height;
           const overlaps = b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y;
           if (overlaps && !inside) out.push(`"${t.textContent}" crosses a box`);
-          if (inside && t.classList.contains("em-label") && Math.min(b.x - r.x, r.x + r.width - b.x - b.width) < 10) out.push(`"${t.textContent}" is under 10 from its box's edge`);
+          if (inside && t.classList.contains("em-label") && Math.min(b.x - r.x, r.x + r.width - b.x - b.width) < 8) out.push(`"${t.textContent}" is under 8 from its box's edge`);
         }
       }
-      for (const r of rects) if (!zones.some((z) => r.x >= z.x && r.x + r.width <= z.x + z.width)) out.push("a box outside its zone");
+      for (const r of rects) if (!zones.some((z) => r.x >= z.x && r.x + r.width <= z.x + z.width && r.y >= z.y && r.y + r.height <= z.y + z.height)) out.push("a box outside its zone");
       // No arrow runs through a box: it leaves one at its edge and stops at the next one's.
       for (const e of svg.querySelectorAll<SVGPathElement>(".em-edge")) {
         for (let l = 0; l <= e.getTotalLength(); l += 2) {
@@ -130,7 +143,7 @@ test("moving between the landing page and /lab/ slides like switching desktops: 
     });
   });
   const vt = () => page.waitForFunction(() => (window as unknown as { vt?: string }).vt).then((h) => h.jsonValue());
-  await Promise.all([page.waitForURL("**/lab/"), page.click('a[href="/lab/"]')]);
+  await openProject(page, "/lab/");
   expect(await vt()).toBe("forward");
   expect(await page.locator(".site-header").evaluate((el) => getComputedStyle(el).viewTransitionName)).toBe("site-header");
   await Promise.all([page.waitForURL((u) => u.pathname === "/"), page.goBack()]);
@@ -142,7 +155,7 @@ test("moving between the landing page and /lab/ slides like switching desktops: 
   expect(await vt()).toBe("backward");
   // Reduced motion: no transition at all.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await Promise.all([page.waitForURL("**/lab/"), page.click('a[href="/lab/"]')]);
+  await openProject(page, "/lab/");
   expect(await vt()).toBe("none");
 });
 
@@ -157,7 +170,7 @@ test("a work page slides like the cluster and the lab: opened from the right, ho
   const vt = () => page.waitForFunction(() => (window as unknown as { vt?: string }).vt).then((h) => h.jsonValue());
   for (const href of ["/work/vllm/", "/work/bridge/", "/work/flota/", "/work/labs/"]) {
     await page.goto("/");
-    await Promise.all([page.waitForURL(`**${href}`), page.locator(`a[href="${href}"]`).first().click()]);
+    await openProject(page, href);
     expect(await vt()).toBe("forward");
     await Promise.all([page.waitForURL((u) => u.pathname === "/"), page.goBack()]);
     expect(await vt()).toBe("backward");
@@ -175,10 +188,11 @@ test("without cross-document view transitions (Firefox) the page slides by hand:
     }).observe(document, { attributes: true, subtree: true, attributeFilter: ["class"] });
   });
   const slides = () => page.evaluate(() => (window as unknown as { slides: string[] }).slides);
-  await page.goto("/");
-  await page.locator('a[href="/lab/"]').first().scrollIntoViewIfNeeded();
+  await page.goto("/#w-lab");
+  const go = page.locator('.jw[data-w="lab"] .s3__head .go');
+  await go.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => scrollY);
-  await page.click('a[href="/lab/"]');
+  await go.click();
   expect(await slides()).toEqual(["slide-out-forward"]);
   await page.waitForURL("**/lab/");
   await expect.poll(slides).toEqual(["slide-in-forward"]);
@@ -187,10 +201,12 @@ test("without cross-document view transitions (Firefox) the page slides by hand:
   await expect.poll(slides).toContain("slide-in-backward");
   // Back where the visitor left: the slide itself never scrolls.
   expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(8);
-  // A box in "The way in" diagram (an <a> inside the SVG) slides the same way.
+  // Home's row for a project, on a desktop, slides the same way.
+  test.skip(test.info().project.name !== "desktop", "Home's rows are a desktop's");
   await page.goto("/");
+  await expect.poll(() => page.evaluate(() => document.documentElement.className.includes("slide-"))).toBe(false);
   await page.evaluate(() => ((window as unknown as { slides: string[] }).slides.length = 0));
-  await page.locator('svg.entry-map:visible a[data-node="lab"]').click();
+  await page.locator('.pg a[href="/lab/"]').click();
   expect(await slides()).toEqual(["slide-out-forward"]);
   await page.waitForURL("**/lab/");
 });
@@ -205,7 +221,7 @@ test("@firefox Firefox slides by hand: a page opened comes in from the right, go
   });
   const slides = () => page.evaluate(() => (window as unknown as { slides: string[] }).slides);
   await page.goto("/");
-  await page.click('a[href="/lab/"]');
+  await page.click('a[href="/lab/"] >> visible=true');
   expect(await slides()).toEqual(["slide-out-forward"]);
   await page.waitForURL("**/lab/");
   await expect.poll(slides).toEqual(["slide-in-forward"]);
@@ -224,53 +240,21 @@ test("@firefox Firefox slides by hand: a page opened comes in from the right, go
 // never moves.
 test.describe("the way in", () => {
   const visible = "svg.entry-map:visible";
-  const dots = (page: import("@playwright/test").Page) =>
-    page.locator(`${visible} .em-dot`).evaluateAll((ds) => ds.map((d) => `${getComputedStyle(d).display}:${d.getAnimations().map((a) => a.playState).join(",")}`));
 
-  test("a dot runs each route; none with reduced motion", async ({ page }) => {
-    await page.goto("/");
-    // One dot per page the Gateway routes to: this site, the lab, the /work/ pages, the cluster and its API.
-    expect(await dots(page)).toEqual(Array(5).fill("inline:running"));
-    // It moves: two looks a moment apart see it somewhere else.
-    const at = () => page.locator(`${visible} .em-dot`).first().evaluate((d) => d.getBoundingClientRect().x);
-    await page.locator(visible).scrollIntoViewIfNeeded();
-    await page.waitForTimeout(900);
-    const x0 = await at();
-    await page.waitForTimeout(400);
-    expect(await at()).not.toBe(x0);
+  test("one dot runs to the box of the screen showing, along its route; none with reduced motion", async ({ page }) => {
+    await page.goto("/#w-lab");
+    await unfold(page);
+    const dot = page.locator(`${visible} .em-dot`);
+    await expect(dot).toHaveCount(1);
+    // Its route ends at the lab's box: the last point of the box's data-route.
+    const route = (await page.locator(`${visible} a.is-here`).getAttribute("data-route"))!;
+    const lastX = route.match(/L(-?[\d.]+) -?[\d.]+$/)![1];
+    await expect.poll(() => dot.evaluate((d) => getComputedStyle(d).offsetPath)).toContain(lastX);
+    expect(await dot.evaluate((d) => d.getAnimations().length > 0 && getComputedStyle(d).display !== "none")).toBe(true);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
-    expect(await dots(page)).toEqual(Array(5).fill("none:"));
-  });
-
-  test("every box but this page's opens its page, sliding in from the right; this page's is not a link", async ({ page }) => {
-    // The lab and the cluster come from other repositories' images: stand-ins with this site's head,
-    // so the cross-document transition to each runs as it does live.
-    await page.goto("/");
-    await page.addInitScript(() => {
-      addEventListener("pagereveal", (e) => {
-        const vt = (e as Event & { viewTransition?: { types: Set<string> } | null }).viewTransition;
-        setTimeout(() => ((window as unknown as { vt: string }).vt = vt ? [...vt.types].join(",") || "fade" : "none"));
-      });
-    });
-    const want: Record<string, RegExp> = { lab: /\/lab\/$/, cluster: /\/cluster\/$/, api: /\/cluster\/#verify$/ };
-    for (const [node, url] of Object.entries(want)) {
-      await page.goto("/");
-      const link = page.locator(`${visible} a[data-node="${node}"]`);
-      await link.scrollIntoViewIfNeeded();
-      await Promise.all([page.waitForURL(url), link.click()]);
-      expect(await page.waitForFunction(() => (window as unknown as { vt?: string }).vt).then((h) => h.jsonValue()), node).toBe("forward");
-    }
-    await page.goto("/");
-    const here = page.locator(`${visible} [data-node="home"]`);
-    await expect(here).toHaveAttribute("aria-current", "page");
-    expect(await here.evaluate((g) => g.closest("a"))).toBeNull();
-    await here.scrollIntoViewIfNeeded();
-    const y = await page.evaluate(() => scrollY);
-    await here.click();
-    await page.waitForTimeout(300);
-    expect(page.url()).toMatch(/\/$/);
-    expect(await page.evaluate(() => scrollY)).toBe(y);
+    await unfold(page);
+    expect(await dot.evaluate((d) => getComputedStyle(d).display === "none" || d.getAnimations().length === 0)).toBe(true);
   });
 
   test("the page loads where it starts, without a console error, inline style or policy violation", async ({ page }) => {
@@ -307,12 +291,12 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toHaveCount(1);
   await expect(dg).toContainText("Cloudflare");
-  await expect(dg).toContainText("Detection lab");
+  await expect(dg).toContainText("Detection");
   await expect(dg).toContainText("Work pages");
-  // The name is the title itself, set large: no banner over it; the cards and the figure in frames.
+  // The name is the title itself, set large: no banner over it; the terminal, the tools and the card in frames.
   await expect(page.locator(".ascii-banner")).toHaveCount(0);
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(page.locator(".box__frame")).toHaveCount(9);
+  await expect(page.locator(".box__frame")).toHaveCount(3);
   // Sized once its font is in (a frame later at most).
   await expect.poll(() => dg.evaluate((el) => el.scrollWidth <= (el.parentElement as HTMLElement).clientWidth + 1)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -339,100 +323,13 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   // On a phone: five taps on the title turn it on, five more turn it off.
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator(".box__frame")).toHaveCount(9);
+  await expect(page.locator(".box__frame")).toHaveCount(3);
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
   await expect(page.locator(".box__frame")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-// "The way in" in the normal look: a box's details slide out under the drawing (the node panel,
-// src/node-panel). Its slot is as tall as its tallest entry from the start, so the page never moves.
-test.describe("the way in: a box's details under the drawing", () => {
-  const visible = "svg.entry-map:visible";
-  const still = (page: import("@playwright/test").Page) => page.evaluate(() => [document.documentElement.scrollHeight, Math.round(scrollY)]);
-  const shown = (page: import("@playwright/test").Page) => page.locator(".np-item[data-on='true']");
-  // As Tab would, but without the browser scrolling a newly focused box into view: what is measured
-  // here is the panel, not the focus.
-  const focus = (l: import("@playwright/test").Locator) => l.evaluate((el) => (el as SVGElement).focus({ preventScroll: true }));
-
-  test("hover or focus shows a box's details; swapping and closing never move the page", async ({ page }) => {
-    const errors: string[] = [];
-    page.on("console", (m) => {
-      if (m.type() === "error") errors.push(m.text());
-    });
-    await page.goto("/");
-    await page.locator(visible).scrollIntoViewIfNeeded();
-    const at0 = await still(page);
-    const panel = page.locator(".np-panel");
-    await expect(panel).toHaveAttribute("data-open", "false");
-    // Keyboard: a box that is not a link is a button; focus shows its details.
-    const gateway = page.locator(`${visible} [data-node="gateway"]`);
-    await expect(gateway).toHaveAttribute("role", "button");
-    await focus(gateway);
-    await expect(panel).toHaveAttribute("data-open", "true");
-    await expect(shown(page)).toContainText("Cilium's Gateway sends each path to the project that owns it.");
-    expect(await still(page)).toEqual(at0);
-    // The box hugs the entry that shows, while the slot keeps the tallest entry's height: a short entry
-    // (the visitor's) sits in a box well short of the slot.
-    const sizes = () =>
-      page.locator(".entry-figure").evaluate((f) => {
-        const hgt = (sel: string) => f.querySelector(sel)?.getBoundingClientRect().height ?? 0;
-        return { box: hgt(".np-box"), item: hgt(".np-item[data-on='true']"), slot: hgt(".np-slot") };
-      });
-    await expect.poll(async () => { const z = await sizes(); return Math.abs(z.box - z.item) < 2; }).toBe(true);
-    await focus(page.locator(`${visible} [data-node="visitor"]`));
-    await expect.poll(async () => { const z = await sizes(); return Math.abs(z.box - z.item) < 2 && z.box < z.slot - 20; }).toBe(true);
-    expect(await still(page)).toEqual(at0);
-    if (test.info().project.name === "desktop") {
-      // A mouse: pointing at another box swaps the details in place; leaving the drawing keeps them.
-      await page.locator(`${visible} [data-node="lab"]`).hover();
-      await expect(shown(page)).toContainText("Four renamed copies of one program");
-      await expect(panel).toHaveAttribute("data-role", "lab");
-      await page.mouse.move(2, 2);
-      await expect(shown(page)).toContainText("Four renamed copies of one program");
-      expect(await still(page)).toEqual(at0);
-    }
-    // Dispatched: a real click would first scroll the × into view, and the scroll is what is measured.
-    await page.locator(".np-close").dispatchEvent("click");
-    await expect(panel).toHaveAttribute("data-open", "false");
-    expect(await still(page)).toEqual(at0);
-    // Enter on the focused box opens it again; Escape closes it too.
-    await focus(gateway);
-    await page.keyboard.press("Enter");
-    await expect(panel).toHaveAttribute("data-open", "true");
-    await page.keyboard.press("Escape");
-    await expect(panel).toHaveAttribute("data-open", "false");
-    expect(await still(page)).toEqual(at0);
-    expect(errors).toEqual([]);
-  });
-
-  test("on a phone, the first tap on a page's box shows its details; Open → goes there", async ({ page }) => {
-    test.skip(test.info().project.name !== "phone", "touch");
-    await page.goto("/");
-    await page.locator(visible).scrollIntoViewIfNeeded();
-    const at0 = await still(page);
-    await page.locator(`${visible} [data-node="lab"] rect`).tap();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(shown(page)).toContainText("Four renamed copies of one program");
-    expect(await still(page)).toEqual(at0);
-    await Promise.all([page.waitForURL("**/lab/"), shown(page).getByRole("link", { name: "Open →" }).tap()]);
-  });
-
-  test("with reduced motion the panel shows at once; in ASCII mode it is not there", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
-    await focus(page.locator(`${visible} [data-node="gateway"]`));
-    await expect(page.locator(".np-panel")).toHaveAttribute("data-open", "true");
-    expect(await page.locator(".np-panel").evaluate((p) => getComputedStyle(p).transitionDuration.split(",").every((d) => parseFloat(d) === 0))).toBe(true);
-    await page.goto("/?ascii=1");
-    await expect(page.locator("html")).toHaveClass(/ascii/);
-    expect(await page.locator(".np-slot").evaluate((s) => getComputedStyle(s).display)).toBe("none");
-  });
-});
-
-// The console greeting (src/console-hello) stays quiet under automation, so it never shows in the
-// suites' console checks. Here automation is masked to see a person's view: printed once, no errors.
 test("the console greets a person once per page load, without an error", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { configurable: true, get: () => false }));
   const logs: string[] = [];
@@ -458,6 +355,8 @@ test("the entry diagram draws in its own fonts and keeps its clearances at every
   for (const width of [360, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    await unfold(page);
+    await page.waitForTimeout(400);
     const problems = await diagramProblems(page);
     expect(await page.evaluate(() => document.fonts.check("650 14px LabDiagramSans") && document.fonts.check("10.5px LabDiagramMono"))).toBe(true);
     expect(await page.locator("svg.entry-map:visible .em-label").first().evaluate((t) => getComputedStyle(t).fontFamily)).toMatch(/^"?LabDiagramSans/);

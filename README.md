@@ -5,7 +5,7 @@ their own deployment.
 
 | Path | What | Source |
 |---|---|---|
-| `/` | Landing page: intro, project cards, "The way in" diagram, About | `src/landing.html`, `src/landing.ts`, `src/diagram/` |
+| `/` | Landing page: one terminal (the map of the way in, the list of screens, a screen at a time), About | `src/landing.html`, `src/landing.ts`, `src/screens.ts`, `src/diagram/`, `src/scenes/` |
 | `/cluster/`, `/cluster/api` | Self-defending cluster | [self-defending-portfolio](https://github.com/HubertMJ/self-defending-portfolio) |
 | `/lab/` | Detection lab | [detection-lab](https://github.com/HubertMJ/detection-lab) |
 | `/work/` | Systems from work, as mock-ups and descriptions | [work-mockups](https://github.com/HubertMJ/work-mockups) |
@@ -15,16 +15,25 @@ Assets live under `/site-assets/`, not `/assets/`: both images sit behind one ho
 (exact) and `/site-assets/` here, `/lab/` and `/work/` to their own images, and everything else to
 self-defending-portfolio.
 
-The landing page sends old single-page links (`/#verify`, `/?mock=1`, ...) on to `/cluster/`.
+The landing page is one terminal: across the top the map of how a request gets here (a box opens its
+screen; on a phone folded into one line until asked for), down the left the list of screens, and one
+screen at a time (Home, the way in, this site's checks, each project), with a bar of tabs at the
+bottom. The address is the state (`#w-<screen>`), so Back, links and reloads all work; arrows, digits,
+Esc and a swipe step through the screens (`src/screens.ts`). A project's screen shows that project's
+own scene, the same code as on its page (`src/scenes/`, fetched with the first such screen, not on a
+phone), and its green button opens the project's page.
+
+The landing page sends old single-page links (`/#verify`, `/?mock=1`, ...) on to `/cluster/`, and
+`/#entry` to the way in screen.
 
 The detection lab page lives in its own repository, [detection-lab](https://github.com/HubertMJ/detection-lab),
 with its own deployed image; the Gateway serves `/lab/` from it. The landing page keeps the Detection
-lab card and diagram node, which link to `/lab/`.
+lab's screen, which links to `/lab/`.
 
 The `/work/` pages (the vLLM deployment manager mock-up, the git forge bridge and Flota) live in their
 own repository too, [work-mockups](https://github.com/HubertMJ/work-mockups), with their own image; the
-Gateway serves `/work/` from it. The landing page carries their three project cards and the Work
-pages diagram node, which link under `/work/`.
+Gateway serves `/work/` from it. The landing page carries a screen for each,
+which links under `/work/`.
 
 ## How a request reaches it
 
@@ -53,10 +62,11 @@ Green is this repository; orange is [self-defending-portfolio](https://github.co
 which also holds the cluster manifests that run this image (`cluster/infra/site/`); violet is
 [detection-lab](https://github.com/HubertMJ/detection-lab), which builds and runs the `/lab/` page's
 own image; rose is [work-mockups](https://github.com/HubertMJ/work-mockups), which builds and runs the
-`/work/` pages' image. The landing page draws the same path in its "The way in" section, from
+`/work/` pages' image. The landing page draws the same path as its map, from
 `src/diagram/model.ts` at build time
-(`scripts/build.mjs`): a dot runs each route in turn (not with reduced motion), and every box but
-the page you are on opens its page. A unit test holds this diagram to the model's routes.
+(`scripts/build.mjs`; a strip on a desktop, two rows on a phone, a tall column for ASCII mode on a
+narrow screen): a dot runs to the box of the screen showing (not with reduced motion), and every box
+opens its screen. A unit test holds this diagram to the model's routes.
 
 ## From commit to running pod
 
@@ -95,7 +105,7 @@ npm run test:e2e               # playwright (desktop + phone)
   every repository that serves a page of the site (detection-lab, work-mockups). ASCII mode is DOM and
   CSS only: no canvas and no WebGL (a full-page WebGL display was tried and stuttered). On the landing
   page the mode is a TUI on one 8x16 character grid (`src/terminal/`, `src/ascii/tui.ts`): box-drawing
-  frames, a 96-column measure, a CSS field behind it; in the diagram a journey is always under way
+  frames (the terminal, the tools, the profiles), a 96-column measure, a CSS field behind it; in the diagram a journey is always under way
   (a packet from the visitor to a destination, each box lit as it is reached), moved by the
   compositor, and under reduced motion the route to the page stays lit instead;
   `test/e2e/ascii-landing.spec.ts` holds its layout, its motion and its cost.

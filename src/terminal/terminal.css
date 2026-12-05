@@ -112,14 +112,23 @@ html.ascii .hero .wrap.ascii-orb-side > :not(.ascii-orb) { max-width: calc((var(
 html:not(.ascii) .ascii-orb__shot { --cw: 8px; --row: 16px; font: 400 13.2879px/16px "LabMono", ui-monospace, monospace; }
 html:not(.ascii) .ascii-orb__shot .ascii-orb__shot-tail { color: var(--attack); opacity: 0.6; }
 
-/* ---------- the way in ---------- */
-/* The figure takes the column's whole width, past the measure, so it shares the column's edges with
- * the header and the hero. */
-html.ascii .entry-figure { width: calc(var(--col) * var(--cw)); max-width: none; margin: var(--row) 0 0; }
-html.ascii .entry-figure figcaption { margin-top: var(--row); max-width: calc(92 * var(--cw)); }
-/* The wide drawing needs its 154 columns; narrower than that (a phone, in landscape too) the tall one shows. */
-html.ascii .entry-map--wide { display: none; }
-@media (min-width: 1280px) { html.ascii .entry-map--wide { display: block; } html.ascii .entry-map--narrow { display: none; } }
+/* ---------- the terminal (src/screens.ts) ---------- */
+/* A box like the cards, framed in characters: the figure's width (wider than the column: the map's
+ * strip needs its 138 cells and a screen the list beside it), on the same axis, on whole cells. Its
+ * parts are parted by the frame's colour; what labels and steers (the list's names and routes, a
+ * row's title, the tabs, the buttons) is in the grid's font, what is read stays as the mode sets it. */
+html.ascii .t3 { padding: var(--row) 0 0; }
+html.ascii .t3__frame { width: calc(var(--fig) * var(--cw)); max-width: none; margin: 0 0 0 calc(var(--fig-left) * var(--cw)); }
+html.ascii .t3 :is(.t3__map, .t3__list, .jw + .jw, .jp__status) { border-color: var(--frame); }
+html.ascii body #main .t3 :is(.t3__list :is(i, b, h3), .pg__t b, .s3__label, .status, .go, .st__tab, .st__now, .t3__crumb, .t3__crumb *) { font-family: var(--font-mono); font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
+/* A phone's tabs are the gauge's marks: no words to set. */
+@media (max-width: 899px) { html.ascii body #main .t3 .jp__status :is(.st__tab, .st__tab *) { font-size: 0; } }
+
+/* The map: the strip needs its 154 columns; narrower than that (a phone, in landscape too) the tall
+ * column shows, the fold (the normal look's phone map) never: its boxes are too small for whole cells. */
+html.ascii .entry-map--strip, html.ascii .entry-map--mini { display: none; }
+html.ascii .entry-map--narrow { display: block; }
+@media (min-width: 1280px) { html.ascii .entry-map--strip { display: block; } html.ascii .entry-map--narrow { display: none; } }
 
 /* ---------- the cards ---------- */
 html.ascii .cards { display: grid; gap: var(--row) calc(2 * var(--cw)); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(44 * var(--cw))), 1fr)); }
@@ -133,9 +142,16 @@ html.ascii .card__tags { color: var(--text-faint); }
 html.ascii .card__actions { display: flex; flex-wrap: wrap; gap: var(--row) calc(2 * var(--cw)); margin-top: auto !important; padding-top: var(--row); }
 
 /* ---------- about ---------- */
-html.ascii .about__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--row) calc(2 * var(--cw)); }
-@media (min-width: 1200px) { html.ascii .about__grid { grid-template-columns: minmax(0, 1fr) calc(38 * var(--cw)); } }
-html.ascii .prose p { max-width: calc(80 * var(--cw)); color: var(--text); margin: 0 0 var(--row); }
+/* The column's whole width; on a wide screen the words in two columns and, beside them, the two boxes
+ * a fixed 38 cells wide, so both are whole cells; under that, one after the other. */
+html.ascii .d2-about { margin: 0; padding: calc(2 * var(--row)) 0 calc(3 * var(--row)); border: 0; }
+html.ascii .d2-about__in { width: calc(var(--col) * var(--cw)); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--row)) calc(4 * var(--cw)); }
+@media (min-width: 1200px) { html.ascii .d2-about__in { grid-template-columns: minmax(0, 1fr) calc(38 * var(--cw)); } }
+html.ascii .d2-about aside:not(.card) { display: block; }
+html.ascii .d2-about aside .card { margin-top: calc(2 * var(--row)); }
+html.ascii body #main .d2-about :is(.dpath2, .dpath2 *) { font-family: var(--font-mono); font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
+html.ascii .d2-about .more__in { max-width: none; gap: var(--row) calc(4 * var(--cw)); margin-top: var(--row); }
+html.ascii .d2-about .more__in h3 { margin: 0; }
 html.ascii .about__sub { margin: var(--row) 0; }
 /* What I work with: an aligned list on the grid, a marker and the words in one colour, in columns of
  * 27 cells, as many as the column beside the profiles holds (two on a desktop, three in the measure,

@@ -109,7 +109,7 @@ export function strip(): Drawing {
  * Gateway's bus turns down and left under it, and drops into four route boxes on the second row. */
 export function fold(): Drawing {
   const boxes = new Map<string, Box>();
-  const hopX: [number, number][] = [[8, 55], [70, 77], [161, 83], [256, 74]];
+  const hopX: [number, number][] = [[6, 58], [70, 77], [161, 83], [256, 74]];
   HOPS.forEach((n, i) => boxes.set(n.id, { x: hopX[i][0], y: 20, w: hopX[i][1], h: 28 }));
   const destX: Record<string, number> = { home: 10, lab: 92, work: 174, cluster: 256 };
   for (const id of Object.keys(destX)) boxes.set(id, { x: destX[id], y: 77, w: 74, h: 40 });
@@ -124,7 +124,7 @@ export function fold(): Drawing {
   edges.push({ pts: [[gx, 48], [gx, 77]], bare: true });
   for (const id of ["home", "lab", "work"]) { const x = cx(boxes.get(id) as Box); edges.push({ pts: [[gx, 48], [gx, BUS], [x, BUS], [x, 77]], bare: true }); }
   const chain = pathD([[cx(boxes.get("visitor") as Box), 34], [gx, 34]]);
-  // (the dot runs from the visitor's middle; the visitor's box is 8..63)
+  // (the dot runs from the visitor's middle; the visitor's box is 6..64)
   const routes = new Map<string, string>();
   for (const n of HOPS) routes.set(n.id, chain);
   for (const id of ["home", "lab", "work"]) { const x = cx(boxes.get(id) as Box); routes.set(id, `${chain} L${r1(gx)} ${BUS} L${r1(x)} ${BUS} L${r1(x)} 77`); }

@@ -1,16 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // The landing page in ASCII mode (src/terminal, src/ascii/tui.ts): a TUI on one exact character grid.
-// Layout: at phone and desktop widths nothing overflows sideways, the cell is 8 px, the
-// header, the words and the figures share one column's edges, the column centred on the axis, on whole cells, every box is a whole number of cells and its
-// frame of box-drawing characters is exactly its box, and no text leaves its box. Motion: packets
+// Layout (what shows: on a phone the map is folded away until asked for): at phone and desktop widths nothing overflows sideways, the cell is 8 px, the header and
+// About share one column's edges and the terminal the figure's (wider, for the map's strip and the
+// list beside a screen), both centred on the axis, on whole cells; every box is a whole number of
+// cells and its frame of box-drawing characters is exactly its box, and no text leaves its box. Motion: packets
 // and flashes are the compositor's, the field is CSS, there is no canvas and no WebGL, nothing moves
 // off screen or in a hidden tab, scrolling on a slow phone and on a desktop runs no long task, and
 // the page never scrolls by itself.
 
 const PHONES: [number, number][] = [[360, 780], [390, 844], [412, 915]];
 const DESKTOPS: [number, number][] = [[1440, 900], [1920, 1080], [2560, 1440]];
-const BOXES = ".card, .entry-figure, .skills";
+const BOXES = ".t3__frame, .card, .skills";
+
+/** A phone: the map is folded away until asked for; unfold it. */
+const unfold = async (page: Page): Promise<void> => { if (await page.locator(".t3__fold").isVisible()) await page.locator(".t3__fold").click(); };
 
 const cellPx = (page: Page) => page.evaluate(() => { const s = document.createElement("span"); s.textContent = "0".repeat(100); s.style.whiteSpace = "nowrap"; s.style.position = "absolute"; document.body.append(s); const w = s.getBoundingClientRect().width / 100; s.remove(); return Math.round(w * 100) / 100; });
 
@@ -28,10 +32,11 @@ async function layout(page: Page) {
       }),
       axis: document.documentElement.clientWidth / 2,
       col: (() => { const cs = getComputedStyle(document.documentElement), l = Number(cs.getPropertyValue("--left")) * 8; return [l, l + Number(cs.getPropertyValue("--col")) * 8]; })(),
-      full: { header: (() => { const b = document.querySelector(".site-header__inner")!.getBoundingClientRect(); return [b.left, b.right]; })(), figure: (() => { const b = document.querySelector(".entry-figure")!.getBoundingClientRect(); return [b.left, b.right]; })() },
-      words: (() => { const b = document.querySelector(".hero .wrap")!.getBoundingClientRect(); return [b.left, b.right]; })(),
-      mids: { header: mid(document.querySelector(".site-header__inner")!), figure: mid(document.querySelector(".entry-figure")!), drawing: mid(document.querySelector("pre.ascii-dg:not([hidden])")!) },
-      lefts: { column: document.querySelector(".hero .wrap")!.getBoundingClientRect().left, figure: document.querySelector(".entry-figure")!.getBoundingClientRect().left },
+      fig: (() => { const cs = getComputedStyle(document.documentElement), l = Number(cs.getPropertyValue("--fig-left")) * 8; return [l, l + Number(cs.getPropertyValue("--fig")) * 8]; })(),
+      full: { header: (() => { const b = document.querySelector(".site-header__inner")!.getBoundingClientRect(); return [b.left, b.right]; })(), about: (() => { const b = document.querySelector(".d2-about__in")!.getBoundingClientRect(); return [b.left, b.right]; })() },
+      term: (() => { const b = document.querySelector(".t3__frame")!.getBoundingClientRect(); return [b.left, b.right]; })(),
+      mids: { header: mid(document.querySelector(".site-header__inner")!), terminal: mid(document.querySelector(".t3__frame")!), drawing: mid(document.querySelector("pre.ascii-dg:not([hidden])")!) },
+      lefts: { column: document.querySelector(".d2-about__in")!.getBoundingClientRect().left, terminal: document.querySelector(".t3__frame")!.getBoundingClientRect().left },
       // Every eyebrow whole, ┌─[ … ]──, its closing bracket drawn and on screen.
       eyebrows: [...document.querySelectorAll(".eyebrow")].map((e) => { const r = e.getBoundingClientRect(); return { close: getComputedStyle(e, "::after").content, right: r.right }; }),
     };
@@ -62,7 +67,7 @@ async function straight(page: Page) {
     if (dg) {
       const cols = [...(dg.textContent ?? "").split("\n")[0]].length;
       if (Math.abs(dg.getBoundingClientRect().width - cols * cw) > 0.5) problems.push(`diagram ${cols} cols but ${dg.getBoundingClientRect().width} px wide`);
-      const figure = dg.closest(".entry-figure")!.getBoundingClientRect();
+      const figure = dg.closest(".t3__frame")!.getBoundingClientRect();
       const d = dg.getBoundingClientRect();
       if (d.left < figure.left + cw - 0.5 || d.right > figure.right - cw + 0.5) problems.push(`diagram ${d.left}..${d.right} outside its figure ${figure.left}..${figure.right}`);
     }
@@ -70,7 +75,7 @@ async function straight(page: Page) {
       const b = box.getBoundingClientRect();
       const frame = box.querySelector<HTMLElement>(".box__frame");
       if (!frame || Math.abs(frame.getBoundingClientRect().width - b.width) > 0.5 || Math.abs(frame.scrollWidth - Math.round(b.width)) > 1) problems.push(`frame of ${box.className} ${frame?.scrollWidth} px for a box ${b.width} px wide`);
-      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest(".box__frame, .ascii-dg-pk, .ascii-dg-lit") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest(".box__frame, .ascii-dg-pk, .ascii-dg-lit, .visually-hidden") || !n.parentElement?.checkVisibility({ visibilityProperty: true }) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
       const range = document.createRange();
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         if (!(n.nodeValue ?? "").trim()) continue;
@@ -90,28 +95,27 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/?ascii=1");
     await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
-    await expect(page.locator(".box__frame")).toHaveCount(9);
+    await expect(page.locator(".box__frame")).toHaveCount(3);
     await page.waitForTimeout(400);
     expect(await cellPx(page), `${w}x${h} cell`).toBe(8);
     const l = await layout(page);
     expect(l.wide, `${w}x${h} overflowing`).toEqual([]);
     expect(l.scrollW, `${w}x${h} scrollWidth`).toBe(l.clientW);
-    expect(l.boxes.map((b) => b.title)).toEqual(["live", "live", "mock-up", "how it works", "tool", "how it works", "the way in", "what I work with", "elsewhere"]);
+    expect(l.boxes.map((b) => b.title)).toEqual(["hubertjablon.ski", "what I work with", "elsewhere"]);
     for (const b of l.boxes) {
       expect(b.w % 8, `${w}x${h} ${b.title}: width ${b.w} on the cell`).toBeLessThan(0.01);
       expect(b.h % 16, `${w}x${h} ${b.title}: height ${b.h} on the row`).toBeLessThan(0.01);
       expect(b.widths, `${w}x${h} ${b.title}: frame line widths`).toEqual([b.cols]);
       expect(b.rows, `${w}x${h} ${b.title}: frame rows`).toBe(b.boxRows);
     }
-    // One column: the header and the figure its whole width, the words from its left edge and not past
-    // its right; the header, the figure and the drawing centred within a cell of the viewport's axis.
+    // One column: the header and About its whole width; the terminal the figure's; the header, the
+    // terminal and the drawing centred within a cell of the viewport's axis.
     for (const [name, e] of Object.entries(l.full)) expect(e, `${w}x${h}: ${name} the column's edges`).toEqual(l.col);
-    expect(l.words[0], `${w}x${h}: the words from the column's left edge`).toBe(l.col[0]);
-    expect(l.words[1], `${w}x${h}: the words not past the column's right edge`).toBeLessThanOrEqual(l.col[1]);
+    expect(l.term, `${w}x${h}: the terminal the figure's edges`).toEqual(l.fig);
     for (const [name, x] of Object.entries(l.mids)) expect(Math.abs(x - l.axis), `${w}x${h}: ${name} off the axis by ${(x - l.axis).toFixed(1)} px`).toBeLessThanOrEqual(8);
     expect(l.lefts.column % 8, `${w}x${h}: column on a cell`).toBe(0);
-    expect(l.lefts.figure % 8, `${w}x${h}: figure on a cell`).toBe(0);
-    expect(l.eyebrows.length).toBe(4);
+    expect(l.lefts.terminal % 8, `${w}x${h}: terminal on a cell`).toBe(0);
+    expect(l.eyebrows.length).toBe(2);
     for (const e of l.eyebrows) { expect(e.close, `${w}x${h}: an eyebrow's closing bracket`).toMatch(/\]──/); expect(e.right, `${w}x${h}: an eyebrow on screen`).toBeLessThanOrEqual(w); }
     // What I work with: a box framed and titled on the grid, in columns of 25 cells and two of gap, each item a row of its own
     // (one row, or two where a name is longer than its column), every one as the page has it, in order.
@@ -129,7 +133,10 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     // Straight: every drawn run at the cell's advance, frames the width of their boxes, text inside
     // them; then again with a node focused (its popup drawn too).
     expect(await straight(page), `${w}x${h}`).toEqual([]);
-    await page.locator('svg.entry-map:visible [data-node="gateway"]').focus();
+    await unfold(page);
+    await page.waitForTimeout(400);
+    expect(await straight(page), `${w}x${h} with the map unfolded`).toEqual([]);
+    await page.locator('svg.entry-map:visible a[data-node="gateway"]').focus();
     await page.waitForTimeout(500);
     await expect(page.locator(".ascii-tip:not([hidden])")).toContainText("Gateway");
     expect(await straight(page), `${w}x${h} with the popup`).toEqual([]);
@@ -149,14 +156,14 @@ test("on a desktop the header, the words and the figure share the column's edges
 test("the normal look is untouched when the mode is off, and the grid comes and goes with it", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
-  expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), frames: document.querySelectorAll(".box__frame").length, cols: document.documentElement.style.getPropertyValue("--cols"), border: getComputedStyle(document.querySelector(".card")!).borderTopWidth }))).toEqual({ font: false, frames: 0, cols: "", border: "3px" });
+  expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), frames: document.querySelectorAll(".box__frame").length, cols: document.documentElement.style.getPropertyValue("--cols"), border: getComputedStyle(document.querySelector(".t3__frame")!).borderTopWidth }))).toEqual({ font: false, frames: 0, cols: "", border: "1px" });
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator(".box__frame")).toHaveCount(9);
-  expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), cols: Number(document.documentElement.style.getPropertyValue("--cols")) > 0, border: getComputedStyle(document.querySelector(".card")!).borderTopWidth }))).toEqual({ font: true, cols: true, border: "0px" });
+  await expect(page.locator(".box__frame")).toHaveCount(3);
+  expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), cols: Number(document.documentElement.style.getPropertyValue("--cols")) > 0, border: getComputedStyle(document.querySelector(".t3__frame")!).borderTopWidth }))).toEqual({ font: true, cols: true, border: "0px" });
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
-  expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), frames: document.querySelectorAll(".box__frame").length, cols: document.documentElement.style.getPropertyValue("--cols"), border: getComputedStyle(document.querySelector(".card")!).borderTopWidth }))).toEqual({ font: false, frames: 0, cols: "", border: "3px" });
+  expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), frames: document.querySelectorAll(".box__frame").length, cols: document.documentElement.style.getPropertyValue("--cols"), border: getComputedStyle(document.querySelector(".t3__frame")!).borderTopWidth }))).toEqual({ font: false, frames: 0, cols: "", border: "1px" });
 });
 
 // No canvas and no WebGL anywhere on the page, in the mode or out of it, through a whole scroll.
@@ -195,8 +202,10 @@ async function scrollPerf(page: Page, touch: boolean) {
     const tick = (t: number): void => { w.__perf.frames.push(t - last); last = t; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   });
+  // Down the page and back, at least sixty steps (the page is about a screen and a half).
   const total = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  for (let y = 0; y < total; y += 120) { await page.mouse.wheel(0, 120); await page.waitForTimeout(16); }
+  const steps = Math.max(30, Math.ceil(total / 120));
+  for (let i = 0; i < 2 * steps; i++) { await page.mouse.wheel(0, i < steps ? 120 : -120); await page.waitForTimeout(16); }
   if (touch) {
     const cdp = await page.context().newCDPSession(page);
     for (let k = 0; k < 4; k++) {
@@ -243,6 +252,7 @@ test("packets ride the lines and boxes flash, the words stay, and the motion pau
   await page.goto("/?ascii=1");
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toContainText("Visitor");
+  await unfold(page);
   await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
   // Within a few seconds a packet is on its way, and a box it reached has flashed.
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll(".ascii-pk.pk")].some((e) => parseFloat(getComputedStyle(e).opacity) > 0.5)), { timeout: 8000 }).toBe(true);
@@ -266,7 +276,7 @@ test("packets ride the lines and boxes flash, the words stay, and the motion pau
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => false }); document.dispatchEvent(new Event("visibilitychange")); });
   expect(await states()).toEqual(["running"]);
   // Off screen: the drawing's motion waits, and nothing new is sent.
-  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   await page.waitForTimeout(600);
   expect(await states()).not.toContain("running");
   const n = await page.locator(".ascii-pk").count();
@@ -281,11 +291,16 @@ test("a journey rides from the visitor to a destination, lighting every box on i
   await page.goto("/?ascii=1");
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toContainText("Visitor");
+  await unfold(page);
   await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
-  await expect.poll(() => page.locator(".ascii-dg-lit").count(), { timeout: 8000 }).toBeGreaterThanOrEqual(4);
-  const lit = await page.locator(".ascii-dg-lit").evaluateAll((els) => els.map((e) => e.querySelector(".on")?.className ?? ""));
-  expect(lit.filter((c) => /b-path/.test(c)).length, "the boxes on the way lit").toBeGreaterThanOrEqual(3);
-  expect(lit.some((c) => /b-(site|lab|work|project)/.test(c)), "a destination lit").toBe(true);
+  // The flashes as they come (each fades in its turn), gathered over a journey or two.
+  const lit = new Set<string>();
+  for (let i = 0; i < 60 && !([...lit].filter((c) => /b-path/.test(c)).length >= 3 && [...lit].some((c) => /b-(site|lab|work|project)/.test(c))); i++) {
+    for (const c of await page.locator(".ascii-dg-lit").evaluateAll((els) => els.map((e) => { const on = e.querySelector(".on"); const r = on?.getBoundingClientRect(); return `${on?.className ?? ""} @${Math.round(r?.left ?? 0)},${Math.round((r?.top ?? 0) + scrollY)}`; }))) lit.add(c);
+    await page.waitForTimeout(200);
+  }
+  expect([...lit].filter((c) => /b-path/.test(c)).length, "the boxes on the way lit").toBeGreaterThanOrEqual(3);
+  expect([...lit].some((c) => /b-(site|lab|work|project)/.test(c)), "a destination lit").toBe(true);
   // One journey's cells share one colour: the destination's.
   const colours = await page.evaluate(() => [...new Set([...document.querySelectorAll(".ascii-pk")].filter((e) => parseFloat(getComputedStyle(e).opacity) > 0).map((e) => getComputedStyle(e).color))]);
   expect(colours.length).toBeGreaterThan(0);
@@ -299,6 +314,7 @@ test("under reduced motion no packet rides and the route to this page stays lit"
   await page.goto("/?ascii=1");
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toContainText("Visitor");
+  await unfold(page);
   await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForTimeout(2500);
   expect(await page.locator(".ascii-pk").count()).toBe(0);
@@ -321,16 +337,16 @@ test("the page never scrolls or jumps by itself", async ({ page }) => {
   await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
   await page.waitForTimeout(2500);
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  await page.locator("pre.ascii-dg:not([hidden])").evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.locator("#about").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const y = await page.evaluate(() => scrollY);
   expect(y).toBeGreaterThan(0);
   await page.waitForTimeout(3000);
   expect(await page.evaluate(() => scrollY)).toBe(y);
-  await page.goto("/?ascii=1#entry");
+  // A link to a screen: where it lands, it stays.
+  await page.goto("/?ascii=1#w-lab");
   await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
   await page.waitForTimeout(800);
   const z = await page.evaluate(() => scrollY);
-  expect(z).toBeGreaterThan(0);
   await page.waitForTimeout(2500);
   expect(await page.evaluate(() => scrollY)).toBe(z);
 });
@@ -340,12 +356,14 @@ test("the page never scrolls or jumps by itself", async ({ page }) => {
 test("the field moves when idle, with no script in it, and not under reduced motion", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a wide viewport, for a region beside the words");
   await page.setViewportSize({ width: 1440, height: 900 });
-  const clip = { x: 1200, y: 120, width: 200, height: 220 };
+  const clip = { x: 1220, y: 200, width: 200, height: 220 };
   const look = async (): Promise<string> => (await page.screenshot({ clip })).toString("base64");
+  const toAbout = () => page.locator("#about").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
   await page.goto("/?ascii=1");
   await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
+  await toAbout();
   await page.waitForTimeout(1500);
-  expect(await page.locator(".hero .wrap").boundingBox().then((b) => b!.x + b!.width)).toBeLessThan(clip.x);
+  expect(await page.locator(".d2-about__in").boundingBox().then((b) => b!.x + b!.width)).toBeLessThan(clip.x);
   const a = await look();
   await page.waitForTimeout(2200);
   expect(await look(), "the field changed between two looks").not.toBe(a);
@@ -354,6 +372,7 @@ test("the field moves when idle, with no script in it, and not under reduced mot
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?ascii=1");
   await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
+  await toAbout();
   await page.waitForTimeout(1500);
   const c = await look();
   await page.waitForTimeout(2200);
@@ -367,11 +386,13 @@ test("the popup keeps clear of the sticky header for every node @mobile", async 
   const dg = page.locator("pre.ascii-dg:not([hidden])");
   await expect(dg).toContainText("Visitor");
   await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
+  await unfold(page);
+  await dg.evaluate((pre) => pre.scrollIntoView({ block: "center", behavior: "instant" }));
   const header = await page.locator(".site-header").boundingBox();
-  const nodes = await page.locator("svg.entry-map:visible [data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")!));
+  const nodes = await page.locator("svg.entry-map:visible a[data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")!));
   expect(nodes.length).toBeGreaterThan(5);
   for (const id of nodes) {
-    await page.locator(`svg.entry-map:visible [data-node="${id}"]`).focus();
+    await page.locator(`svg.entry-map:visible a[data-node="${id}"]`).focus();
     await expect(page.locator(".ascii-tip:not([hidden])")).toBeVisible();
     const tip = (await page.locator(".ascii-tip:not([hidden])").boundingBox())!;
     expect(tip.y, `${id}: popup under the header`).toBeGreaterThanOrEqual(header!.y + header!.height);

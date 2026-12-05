@@ -1,0 +1,578 @@
+/* The landing page's terminal (src/landing.html #projects, src/screens.ts): the map of the way in
+ * across the top, the list down the left, one screen at a time, the bar of tabs at the bottom; then
+ * About. Ported from the mock-up "L3" (landing-redesign-mockups, 2026-12-05): the first part is what
+ * the mock-up took from its shared sheet, the rest is its own, in the order it was written (later
+ * passes override earlier ones, and the phone's block is last). */
+
+/* the mock-up's base: lists are bare (the site's sheet keeps the browser's); no weight, so any rule below wins */
+:where(.t3, .d2-about) :where(ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; }
+
+/* small marks the screens share */
+.status { display: inline-flex; align-items: center; gap: 0.45rem; font: 600 0.7rem/1.4 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; }
+.status--live { color: var(--good); }
+.status--live::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
+.status--work { color: var(--role-work); }
+.tags { font: 400 0.75rem/1.6 var(--font-mono); color: var(--text-faint); margin: 0; }
+.eyebrow span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* the steps of a scene's round, named as its caption names them; the one being played is marked */
+.steps { counter-reset: s; display: grid; gap: 0; margin: 1.1rem 0 1.25rem; border-top: 1px solid var(--border); }
+.steps li { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.75rem; padding: 0.55rem 0 0.55rem 0.75rem; border-bottom: 1px solid var(--border); border-left: 2px solid transparent; color: var(--text-muted); font-size: 0.95rem; line-height: 1.45; transition: color 0.2s, border-color 0.2s, background-color 0.2s; }
+.steps b { font: 600 0.8rem/1.7 var(--font-mono); color: var(--text-faint); }
+[data-phase="0"] .steps li:nth-child(1), [data-phase="1"] .steps li:nth-child(2), [data-phase="2"] .steps li:nth-child(3), [data-phase="3"] .steps li:nth-child(4) { color: var(--text); border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+[data-phase="0"] .steps li:nth-child(1) b, [data-phase="1"] .steps li:nth-child(2) b, [data-phase="2"] .steps li:nth-child(3) b, [data-phase="3"] .steps li:nth-child(4) b { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .steps li { transition: none; } [data-phase] .steps li { color: var(--text-muted); border-left-color: transparent; background: none; } [data-phase] .steps li b { color: var(--text-faint); } }
+@media (max-width: 520px) { .steps li { grid-template-columns: 1fr; gap: 0; } }
+
+.more__in { display: grid; gap: 1.1rem 2.5rem; margin-top: 1.25rem; max-width: 52rem; }
+.more__in h3 { font-size: 1rem; margin-bottom: 0.3rem; }
+.more__in p { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
+@media (min-width: 700px) { .more__in { grid-template-columns: 1fr 1fr; } }
+
+/* the vLLM screen's still: the GPUs' memory */
+.vram { font-family: var(--font-mono); display: grid; align-content: center; gap: 0.7rem; }
+.vram p { margin: 0; }
+.vram__h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font-size: 0.72rem; color: var(--text-muted); }
+.vram__h span { color: var(--text-faint); }
+.vram__row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0.15rem 0.6rem; align-items: center; font-size: 0.76rem; }
+.vram__row b { font-weight: 600; }
+.vram__row i { font-style: normal; color: var(--text-muted); }
+.vram__row em { grid-column: 2 / -1; font-style: normal; font-size: 0.68rem; color: var(--text-faint); }
+.vram__bar { position: relative; height: 0.45rem; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.vram__bar::before { content: ""; position: absolute; inset: 0 auto 0 0; background: var(--role-entry); }
+.vram__bar::after { content: ""; position: absolute; left: 95%; top: 0; bottom: 0; width: 2px; background: var(--detect); }
+.w74::before { width: 74%; } .w91::before { width: 91%; } .w23::before { width: 23%; } .w0::before { width: 0; }
+.vram__note { padding-top: 0.6rem; border-top: 1px solid var(--border); font-size: 0.7rem; color: var(--text-faint); }
+
+/* ---------- the terminal ---------- */
+/* Direction L3: L2 with the noise taken out and the parts moved to where the owner asked.
+   Three parts: the map across the top (the way in as one row), the list down the left (every screen,
+   the current one marked), and the screen. No pane frames or pane titles inside the terminal, no
+   tabs in the status line, no bar of buttons on each screen. One green button per project goes to
+   the project's own page; nothing else is green and filled.
+   The parts inside a screen (hops, claims, checks, the redraw) are J's rules and the drawing's rules
+   are the live page's, copied here; the L3 rules follow them. */
+.s3 h1 { font-size: clamp(2.1rem, 4.4vw, 3.2rem); letter-spacing: -0.04em; }
+.r-site { --c: var(--accent); } .r-cluster { --c: var(--attack); } .r-lab { --c: var(--role-lab); } .r-work { --c: var(--role-work); } .r-way { --c: var(--role-entry); }
+/* window 0: the way in, written out. A hop is a name, a line or two, and its check if it has one */
+.hops { display: grid; gap: 0.4rem; counter-reset: hop; }
+.hops > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; padding-left: 1.5rem; counter-increment: hop; }
+.hops > li::before { content: counter(hop); position: absolute; left: 0; top: 0; font: 400 0.72rem/1.55 var(--font-mono); color: var(--text-faint); }
+.hops > li > b { font: 700 0.78rem/1.4 var(--font-mono); color: var(--role-entry); }
+.hops p { margin: 0; font-size: 0.8rem; line-height: 1.4; color: var(--text-muted); }
+.hops p a { font: 400 0.72rem/1 var(--font-mono); white-space: nowrap; }
+.hops__then { margin: 0.15rem 0 -0.3rem; padding-top: 0.5rem; border-top: 1px dashed var(--border-strong); font: 400 0.7rem/1.5 var(--font-mono); color: var(--text-faint); }
+.hops__routes a { display: grid; grid-template-columns: 1.9rem 6.2rem minmax(0, 1fr) auto; gap: 0 0.5rem; align-items: baseline; padding: 0 0.3rem; margin-inline: -0.3rem; line-height: 1.3; color: var(--text); text-decoration: none; }
+.hops__routes a::before { content: "└─▸"; font: 400 0.72rem/1.5 var(--font-mono); color: var(--c); }
+.hops__routes code { font: 700 0.76rem/1.5 var(--font-mono); color: var(--c); }
+.hops__routes b { font-weight: 600; font-size: 0.82rem; }
+.r-way .chk__out summary { padding: 0; }
+.r-way { gap: 0.4rem; }
+.hops__routes i { font: 400 0.68rem/1.5 var(--font-mono); color: var(--text-faint); }
+.hops__routes a:hover { background: var(--surface-2); }
+@media (max-width: 520px) { .hops__routes a { grid-template-columns: 1.9rem auto minmax(0, 1fr); } .hops__routes i { display: none; } }
+
+/* ---------- the pane ---------- */
+.jp { --c: var(--attack); position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border-strong); background: var(--surface); }
+.jp[data-cur="site"] { --c: var(--accent); } .jp[data-cur="way"] { --c: var(--role-entry); } .r-way { --c: var(--role-entry); } .jp[data-cur="lab"] { --c: var(--role-lab); }
+.jp[data-cur="vllm"], .jp[data-cur="bridge"], .jp[data-cur="flota"], .jp[data-cur="labs"] { --c: var(--role-work); }
+/* its name and its repository sit on the frame's top edge, as tmux draws a pane's title */
+.jp__edge { position: absolute; top: -0.62rem; left: 0.75rem; right: 0.75rem; z-index: 2; display: flex; justify-content: space-between; gap: 1rem; margin: 0; font: 400 0.7rem/1.2rem "LabDiagramMono", var(--font-mono); color: var(--text-faint); pointer-events: none; }
+.jp__edge span { padding: 0 0.45rem; background: linear-gradient(var(--bg) 50%, var(--surface) 50%); white-space: nowrap; }
+.jp__name { font-weight: 700; color: var(--c); }
+.jp__body { position: relative; flex: 1; min-width: 0; }
+.jw { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.5rem; min-width: 0; padding: 0.95rem 1.25rem 0.8rem; background: var(--surface); }
+.jw + .jw { border-top: 1px solid var(--border-strong); }
+.jw__h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; font-size: 1rem; }
+.jw__h code { font: 700 0.8rem/1.4 var(--font-mono); color: var(--c); }
+.jw__h span { font: 400 0.72rem/1.4 var(--font-mono); color: var(--text-faint); }
+.jw__lead a { color: inherit; }
+.jw__lead { margin: 0; font-size: 0.86rem; line-height: 1.45; color: var(--text-muted); }
+.jw__scene { min-width: 0; }
+.jw__scene .scene__cap { margin-top: 8px; padding-top: 8px; }
+
+/* one round in one line: the step the scene is playing, read off the same phase the caption lights */
+.jw__now { margin: -0.25rem 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-muted); }
+.jw__now b { margin-right: 0.6rem; font: 700 0.72rem/1 var(--font-mono); color: var(--accent); }
+.js .jw__now li { display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.js .jw:not([data-phase]) .jw__now li:first-child,
+.js [data-phase="-1"] .jw__now li:first-child,
+.js [data-phase="0"] .jw__now li:nth-child(1), .js [data-phase="1"] .jw__now li:nth-child(2),
+.js [data-phase="2"] .jw__now li:nth-child(3), .js [data-phase="3"] .jw__now li:nth-child(4) { display: block; }
+/* a still scene cannot act the round out, so the four steps are simply listed */
+@media (prefers-reduced-motion: reduce) { .js .jw .jw__now li { display: block !important; white-space: normal; } .jw__now b { color: var(--text-faint); } }
+
+/* a claim and the command that checks it */
+.chk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding-top: 0.6rem; border-top: 1px dashed var(--border-strong); }
+.chk__claim { margin: 0; font-size: 0.9rem; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+.chk__claim b { margin-right: 0.55rem; font: 700 0.66rem/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--c); }
+.chk__cmd { position: relative; }
+.nb { white-space: nowrap; }
+.chk__cmd pre, .chk__out pre { margin: 0; font: 400 0.72rem/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chk__cmd pre { padding: 0.4rem 3.6rem 0.4rem 0.6rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.chk__cmd pre::before { content: "$ "; color: var(--good); font-weight: 700; }
+.chk__copy { position: absolute; top: 0.3rem; right: 0.3rem; padding: 0.05rem 0.45rem; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface-2); font: 500 0.68rem/1.5 var(--font-mono); color: var(--text-muted); cursor: pointer; }
+.chk__copy:hover { color: var(--text); border-color: var(--accent); }
+html:not(.js) .chk__copy { display: none; }
+.chk__out summary { display: inline-block; padding: 0.1rem 0; font: 400 0.7rem/1.5 var(--font-mono); color: var(--text-faint); cursor: pointer; list-style: none; }
+.chk__out summary::-webkit-details-marker { display: none; }
+.chk__out summary::before { content: "▸ "; color: var(--good); }
+.chk__out[open] summary::before { content: "▾ "; }
+.chk__out summary:hover { color: var(--text); }
+.chk__out pre { margin-top: 0.25rem; padding: 0.35rem 0.6rem; border-left: 2px solid var(--good); background: var(--bg); color: var(--text-muted); }
+.chk__note { margin: 0.4rem 0 0; font-size: 0.78rem; line-height: 1.45; color: var(--text-muted); }
+.chk__note code { font-size: 0.72rem; }
+.chk__none { margin: 0; font: 400 0.72rem/1.55 var(--font-mono); color: var(--text-faint); }
+.r-site .chk { gap: 0.3rem; padding-top: 0.45rem; }
+.jw__acts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.15rem 0 0; }
+.jw__acts .btn { min-height: 2.2rem; padding: 0.3rem 0.85rem; border-radius: 0; font-size: 0.88rem; }
+/* an output is printed row by row when it is opened */
+@media (prefers-reduced-motion: no-preference) {
+  .chk__out.is-printing pre { animation: j-print 0.3s steps(6) both; }
+  .chk__out.is-printing .chk__note { animation: j-print 0.01s 0.3s both; }
+}
+@keyframes j-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* the status line: the pane's windows. Real buttons; the one showing carries the star. */
+.jp__status { display: flex; flex-wrap: wrap; align-items: stretch; min-height: 1.75rem; background: var(--accent); color: var(--accent-ink); font: 700 0.69rem/1 "LabDiagramMono", var(--font-mono); }
+.jp__status button { min-height: 1.75rem; padding: 0 0.3rem; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.jp__status button:hover { background: color-mix(in srgb, var(--accent-ink) 18%, transparent); }
+.jp__status [data-win][aria-pressed="true"] { background: var(--surface); color: var(--accent); }
+.jp__status [data-win][aria-pressed="true"]::after { content: "*"; }
+.jp__status button:focus-visible { outline-color: var(--accent-ink); outline-offset: -3px; }
+.jp__status [aria-pressed="true"]:focus-visible { outline-color: var(--accent); }
+.jp__auto { margin-left: auto; font-weight: 400 !important; }
+.jp__auto::before { content: "▸ "; }
+.jp__auto[aria-pressed="false"]::before { content: "‖ "; }
+@media (prefers-reduced-motion: reduce) { .jp__auto { display: none; } }
+
+/* without script every window is on the page; with it, one at a time in a pane of a fixed height */
+html:not(.js) .jp__edge, html:not(.js) .jp__status { display: none; }
+.js .jw { display: none; }
+.js .jw.is-on { display: grid; }
+.js .jw__h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.js .jw + .jw { border-top: 0; }
+
+/* the redraw. --y is how far the band's leading edge has come, in whole rows of 16 px. Above it the
+   new window is drawn; below it the old one still stands; the band is four rows of shade. */
+.jp__veil { display: none; position: absolute; inset: 0 0 auto 0; z-index: 1; height: 64px; margin: 0; overflow: hidden; background: var(--surface); color: color-mix(in srgb, var(--accent) 60%, var(--surface)); font: 400 13.2879px/16px "LabDiagramMono", monospace; white-space: pre; pointer-events: none; transform: translateY(calc(var(--y, 0px) - 64px)); }
+.jp__body.is-redrawing { overflow: hidden; }
+.jp__body.is-redrawing > .jp__veil { display: block; }
+.jp__body.is-redrawing > .jw.is-on:not(.is-out) { clip-path: inset(0 0 calc(100% - var(--y, 0px)) 0); }
+.jp__body.is-redrawing > .jw.is-out { position: absolute; inset: 0 0 auto 0; clip-path: inset(var(--y, 0px) 0 0 0); }
+
+@media (min-width: 1000px) { .js .jp__body { min-height: 36.5rem; } }
+@media (max-width: 999px) {
+  .jw { padding: 1rem 0.85rem 0.8rem; }
+  .jp__sub { display: none; }
+  /* on a narrow screen the status line goes on top (tmux: status-position top), so the buttons do
+     not move under the finger when a window of a different height is drawn */
+  .js .jp__status { order: -1; }
+  .js .jp__edge { display: none; }
+  .jp__status button { min-height: 2.25rem; padding: 0 0.5rem; }
+}
+
+/* ---------- about, short ---------- */
+.d2-about { margin-top: clamp(2rem, 4vw, 3rem); padding-top: clamp(1.75rem, 3.5vw, 2.5rem); border-top: 1px solid var(--border); }
+.d2-about__in { display: grid; gap: 2rem 4rem; }
+.dpath2 { display: flex; align-items: baseline; gap: 0.7rem; margin: 0 0 0.4rem; }
+.dpath2 code { font: 700 0.9rem/1.3 var(--font-mono); color: var(--accent); }
+.dpath2 span { font: 400 0.72rem/1.3 var(--font-mono); color: var(--text-faint); }
+.d2-about__short { margin: 0.9rem 0 1rem; max-width: 42rem; color: var(--text-muted); }
+.more summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.3rem 0.9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-weight: 600; font-size: 0.92rem; cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::before { content: "+"; font-family: var(--font-mono); color: var(--accent); }
+.more[open] summary::before { content: "−"; }
+.more summary:hover { background: var(--surface-2); }
+.more__in { display: grid; gap: 1.1rem 2.5rem; margin-top: 1.25rem; max-width: 52rem; }
+.more__in h3 { font-size: 1rem; margin-bottom: 0.3rem; }
+.more__in p { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
+@media (min-width: 700px) { .more__in { grid-template-columns: 1fr 1fr; } }
+.d2-else { margin-top: 1.5rem; }
+.else2 a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.else2 li:first-child a { border-top: 0; }
+.else2 b { font-weight: 600; }
+.else2 b::after { content: " ↗"; font-family: var(--font-mono); font-weight: 400; color: var(--text-faint); }
+.else2 span { font-size: 0.85rem; color: var(--text-muted); }
+.else2 a:hover b { color: var(--accent); }
+@media (min-width: 900px) { .d2-about__in { grid-template-columns: minmax(0, 1fr) 22rem; } }
+.site-footer { margin-top: clamp(2rem, 4vw, 3rem); padding-block: 1.5rem 2rem; }
+
+/* ---- the site's drawing, with the live page's own rules (src/styles.css, "the way in") ---- */
+svg text { text-rendering: geometricPrecision; }
+.entry-map { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
+.em-zone rect { fill: color-mix(in srgb, var(--surface) 55%, transparent); stroke: var(--border); stroke-dasharray: 4 4; }
+.em-zone-title { font: 600 11px var(--diagram-mono); letter-spacing: 0.1em; fill: var(--text-muted); }
+.em-zone-sub { font-weight: 400; letter-spacing: 0.02em; fill: var(--text-faint); }
+.em-node rect { fill: var(--surface); stroke-width: 1.5; }
+.em-path rect { stroke: var(--role-entry); fill: color-mix(in srgb, var(--role-entry) var(--role-tint), var(--surface)); }
+.em-site rect { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) var(--role-tint), var(--surface)); }
+.em-project rect { stroke: var(--attack); fill: color-mix(in srgb, var(--attack) var(--role-tint), var(--surface)); }
+.em-lab rect { stroke: var(--role-lab); fill: color-mix(in srgb, var(--role-lab) var(--role-tint), var(--surface)); }
+.em-work rect { stroke: var(--role-work); fill: color-mix(in srgb, var(--role-work) var(--role-tint), var(--surface)); }
+.em-label { font: 650 14px var(--diagram-sans); fill: var(--text); text-anchor: middle; }
+.em-sub { font: 400 10.5px var(--diagram-mono); fill: var(--text-muted); text-anchor: middle; }
+.em-edge { fill: none; stroke: var(--text-faint); stroke-width: 1.5; }
+.em-arrowhead { fill: var(--text-faint); }
+.em-edge-label { font: 500 10.5px var(--diagram-mono); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; fill: var(--text-muted); }
+.em-edge--tunnel { stroke-dasharray: 5 4; }
+.em-go { fill: none; stroke: var(--text-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.em-link { cursor: pointer; }
+.em-link:hover rect, .em-link:focus-visible rect { stroke-width: 2.5; }
+.em-link:hover .em-go, .em-link:focus-visible .em-go { stroke: var(--text); }
+.em-link:focus-visible { outline: none; }
+.em-link:focus-visible rect { stroke: var(--text); }
+/* added for the map: the box of the screen showing is the heavy one and carries the dot */
+.em-here { display: none; fill: var(--text); }
+.is-here .em-here { display: inline; }
+.is-here .em-go { display: none; }
+.is-here rect { stroke-width: 3; }
+.is-here .em-path ~ .em-here, .em-link.is-here .em-path + .em-here { display: none; }
+/* the traffic, as on the live page, but one dot and always to the screen showing */
+.em-dot { display: none; offset-rotate: 0deg; opacity: 0; fill: var(--role-work); }
+.em-dot--site { fill: var(--accent); } .em-dot--project { fill: var(--attack); } .em-dot--lab { fill: var(--role-lab); } .em-dot--path { fill: var(--role-entry); }
+@media (prefers-reduced-motion: no-preference) { .js .em-dot { display: inline; animation: l2-run 4s linear infinite; } }
+@keyframes l2-run { 0% { offset-distance: 0%; opacity: 0; } 4% { opacity: 1; } 56% { opacity: 1; } 60% { offset-distance: 100%; opacity: 0; } 100% { offset-distance: 100%; opacity: 0; } }
+
+
+/* ====================== L3 ====================== */
+.d2-about { margin-top: clamp(1.5rem, 3vw, 2.25rem); border-top: 0; padding-top: 0.5rem; }
+.d2-about h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); letter-spacing: -0.03em; }
+.t3 { padding: clamp(0.9rem, 1.6vw, 1.25rem) var(--gutter) 0; }
+.t3__frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); max-width: 88rem; margin-inline: auto; border: 1px solid var(--border-strong); background: var(--bg); }
+
+/* ---- the map ---- */
+.t3__map { min-width: 0; padding: 0.8rem 1rem 0.7rem; border-bottom: 1px solid var(--border); }
+.entry-map--strip { display: none; }
+.entry-map--strip .em-label { font-size: 13.5px; }
+.entry-map--strip .em-sub, .entry-map--strip .em-edge-label { font-size: 10.5px; }
+@media (min-width: 900px) { .entry-map--strip { display: block; } .entry-map--mini { display: none; } }
+/* the column is ASCII mode's phone drawing (src/terminal/terminal.css), never the normal look's */
+.entry-map--narrow { display: none; }
+
+/* ---- the list ---- */
+.t3__list { min-width: 0; padding: 0.9rem 0.6rem 1rem; }
+.t3__list h3 { margin: 0.9rem 0 0.25rem 0.75rem; font: 600 0.66rem/1.4 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
+.t3__list a { display: grid; gap: 0.1rem; padding: 0.42rem 0.7rem; border-left: 2px solid transparent; color: var(--text-muted); text-decoration: none; line-height: 1.3; }
+.t3__list a b { font-weight: 500; font-size: 0.92rem; }
+.t3__list a span { font-size: 0.8rem; line-height: 1.35; color: var(--text-faint); }
+.t3__list a.is-live b::after { content: ""; display: inline-block; width: 0.42rem; height: 0.42rem; margin-left: 0.5rem; border-radius: 50%; background: var(--good); vertical-align: 0.12em; }
+.t3__list a:hover { color: var(--text); background: var(--surface); }
+.t3__list a[aria-current] { color: var(--text); background: var(--surface-2); border-left-color: var(--accent); }
+.t3__list a[aria-current] b { font-weight: 700; }
+
+/* ---- a screen ---- */
+.t3 .jw { gap: 1.2rem 2.25rem; padding: 1.5rem clamp(1rem, 2.6vw, 2.25rem) 1.4rem; background: var(--bg); }
+.t3 .jw + .jw { border-top: 1px solid var(--border-strong); }
+.js .t3 .jw + .jw { border-top: 0; }
+.js .t3 .jp__body { min-height: 0; }
+.t3 .jw:focus { outline: none; }
+.s3__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem 2rem; min-width: 0; }
+.s3__head > div { display: grid; gap: 0.35rem; min-width: 0; flex: 1 1 22rem; }
+.s3__head h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); letter-spacing: -0.03em; }
+.s3__meta { display: flex; align-items: center; gap: 0.8rem; margin: 0; }
+.s3__meta code { font: 700 0.82rem/1.4 var(--font-mono); color: var(--c); }
+.s3__one { margin: 0; max-width: 40rem; color: var(--text-muted); }
+.s3__pic, .s3__text { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.8rem; min-width: 0; }
+.s3__pic { padding: 1rem 1.1rem 0.8rem; background: var(--surface); }
+.s3__pic .steps { margin: 0; }
+.s3__pic .steps li { grid-template-columns: 6.4rem 1fr; gap: 0.5rem; padding-block: 0.28rem; font-size: 0.86rem; line-height: 1.35; }
+.s3__pic .vram { max-width: 34rem; }
+.s3__text .chk { padding-top: 0; border-top: 0; gap: 0.5rem; }
+.s3__text .chk__claim { font-size: 1rem; }
+.s3__text .chk__cmd pre, .s3__text .chk__out pre { font-size: 0.76rem; }
+.s3__more { margin: 0; font-size: 0.9rem; }
+.s3__more a { color: var(--text); }
+.s3__label { margin: 0; font: 600 0.72rem/1.5 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
+.s3__label span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.s3__who { display: grid; gap: 0.5rem; }
+.s3__who .eyebrow { margin: 0; }
+.l-lead { margin: 0; max-width: 44rem; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.5; color: var(--text-muted); }
+.l-lead strong { color: var(--text); }
+.s3__pages { display: grid; gap: 0.5rem; }
+
+/* the one control that leaves this page for a project's own page: green, filled, and it says where */
+.go { display: grid; gap: 0.15rem; flex: 0 0 auto; padding: 0.7rem 1.2rem 0.65rem; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); text-decoration: none; }
+.go__l { font: 700 1.05rem/1.25 var(--font-sans); white-space: nowrap; }
+.go__u { font: 400 0.74rem/1.4 var(--font-mono); opacity: 0.9; }
+.go:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+.go:focus-visible { outline-offset: 3px; }
+/* on Home there are six of them, so they are outlined, not filled; same words, same arrow */
+.go--row { grid-auto-flow: column; align-items: baseline; gap: 0.6rem; padding: 0.38rem 0.8rem; background: none; color: var(--accent); }
+.go--row .go__l { font-size: 0.9rem; }
+.go--row .go__u { color: var(--text-faint); opacity: 1; }
+.go--row:hover { background: var(--accent); color: var(--accent-ink); }
+.go--row:hover .go__u { color: inherit; }
+.pg li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.3rem 1.25rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
+.pg__t { display: grid; min-width: 0; }
+.pg__t b { font-weight: 650; letter-spacing: -0.01em; }
+.pg__t span { font-size: 0.86rem; line-height: 1.4; color: var(--text-muted); }
+.pg .status { font-size: 0.62rem; }
+
+/* ---- the status line ---- */
+.t3 .jp__status, .js .t3 .jp__status { order: 0; position: sticky; bottom: 0; z-index: 5; flex-wrap: nowrap; align-items: center; min-height: 1.9rem; font-size: 0.76rem; }
+.st__where { padding: 0 0.9rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st__where b { font-weight: 700; }
+.jp__right { margin-left: auto; padding: 0 0.9rem; font-weight: 400; white-space: nowrap; }
+.t3 .jp__status a { display: none; }
+.t3 .jp__veil { background: var(--bg); color: color-mix(in srgb, var(--accent) 55%, var(--bg)); }
+html:not(.js) .t3 .jp__status { display: none; }
+@media (min-width: 900px) {
+  .t3__list a span { display: none; }
+  .t3__frame { --mh: calc((min(88rem, 100vw - 2 * var(--gutter)) - 2rem - 2px) * 0.0787 + 1.5rem + 1px); grid-template-columns: 15.5rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .t3__map, .t3 .jp__status { grid-column: 1 / -1; }
+  .t3__list { grid-column: 1; grid-row: 2; border-right: 1px solid var(--border); }
+  .t3__frame > .jp__body { grid-column: 2; grid-row: 2; }
+  .js .t3 .jp__body { display: grid; min-height: clamp(22rem, calc(100svh - 9.6rem - var(--mh)), 42rem); }
+  .js .t3 .jw.is-on { height: 100%; }
+  .js .t3 .jw.is-out { height: auto; }
+  .s3--proj { grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .s3--site, .s3--way { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .s3--way { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .s3__head { grid-column: 1 / -1; }
+  .s3--home { grid-template-rows: auto minmax(0, 1fr); gap: 1.6rem; padding-top: 2rem; }
+  .s3--way .hops__routes a { grid-template-columns: 1.9rem minmax(0, 1fr); padding-block: 0.25rem; }
+  .s3--way .hops__routes b, .s3--way .hops__routes i { grid-column: 2; }
+}
+@media (min-width: 900px) and (max-height: 840px) {
+  .t3 h1 { font-size: 2.5rem; }
+  .t3 .jw { padding-block: 1.1rem 0.8rem; gap: 0.8rem 2rem; }
+  .s3--home { padding-top: 1.3rem; gap: 1rem; }
+  .pg li { padding-block: 0.3rem; }
+  .s3__pic { padding-block: 0.7rem 0.5rem; gap: 0.4rem; }
+  .s3__pic .steps li { padding-block: 0.1rem; font-size: 0.82rem; }
+  .t3 .tags { display: none; }
+  .t3__list a { padding-block: 0.34rem; }
+  .t3__list h3 { margin-top: 0.6rem; }
+}
+
+/* the four steps sit beside the scene, under nothing, so cluster and lab fit 1440x900 and 1280x800 */
+.s3__text .steps { margin: 0 0 0.4rem; }
+.s3__text .steps li { grid-template-columns: 6.8rem 1fr; gap: 0.5rem; padding-block: 0.22rem; font-size: 0.86rem; line-height: 1.35; }
+@media (min-width: 900px) and (max-height: 840px) {
+  .s3--proj .s3__pic > [data-scene] { width: 100%; max-width: 30rem; margin-inline: auto; }
+}
+@media (min-width: 900px) and (max-height: 840px) {
+  .s3__text { gap: 0.55rem; }
+  .s3__text .steps li { padding-block: 0.12rem; font-size: 0.8rem; }
+  .s3__text .chk__claim { font-size: 0.94rem; }
+  .s3--home .s3__lead, .t3 .s3--home > p { margin-block: 0.2rem; }
+}
+@media (min-width: 900px) and (max-height: 840px) {
+  .t3 .jw { padding-block: 0.85rem 0.55rem; }
+  .s3--home { padding-top: 1rem; }
+}
+/* the four path boxes light together on "The way in"; their heavy outline is enough, the dot would sit on the label */
+.entry-map--strip .em-path .em-here { display: none; }
+/* About is always open (owner, 30 Nov) */
+.more--open .more__in { margin-top: 1rem; }
+.em-joint { fill: var(--text-faint); }
+/* the strip is a little taller now; the map band gives the room back */
+@media (min-width: 900px) { .t3__map { padding-block: 0.45rem 0.35rem; } }
+
+/* the list, second pass (owner: the items ran together): every item is a row of its own, with a rule
+   between rows, the name in full colour, and its address above it in the map's colour for that box */
+.t3__list ul { margin: 0; padding: 0; list-style: none; }
+.t3__list li + li a { border-top: 1px solid var(--border); }
+.t3__list a { gap: 0.12rem; padding: 0.5rem 0.75rem 0.52rem; }
+.t3__list a b { font-weight: 600; color: var(--text); }
+.t3__list a i { font: 500 0.7rem/1.25 var(--font-mono); font-style: normal; letter-spacing: 0.02em; color: var(--text-faint); }
+.t3__list [data-win="home"] i, .t3__list [data-win="site"] i { color: var(--accent); }
+.t3__list [data-win="cluster"] i { color: var(--attack); }
+.t3__list [data-win="lab"] i { color: var(--role-lab); }
+.t3__list [data-win="vllm"] i, .t3__list [data-win="bridge"] i, .t3__list [data-win="flota"] i, .t3__list [data-win="labs"] i { color: var(--role-work); }
+.t3__list [data-win="way"] i { color: var(--role-entry); }
+.t3__list a:hover { background: var(--surface); }
+.t3__list a[aria-current] { background: var(--surface-2); border-left-color: var(--accent); }
+.t3__list a[aria-current] + *, .t3__list li:has(> a[aria-current]) + li > a { border-top-color: transparent; }
+.t3__list h3 { margin: 1.1rem 0 0.35rem 0.75rem; }
+@media (min-width: 900px) and (max-height: 840px) {
+  .t3__list a { padding-block: 0.3rem 0.32rem; }
+  .t3__list h3 { margin: 0.7rem 0 0.2rem 0.75rem; }
+}
+
+/* Work pages: one overview screen for the four from work (owner: the map's Work box hid that there are four) */
+.s3--work { grid-column: auto; }
+.s3__count { font: 500 0.75rem/1.4 var(--font-mono); color: var(--text-faint); }
+.pg--work { margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.pg--work li { padding-block: 0.7rem; }
+.pg--work li:last-child { border-bottom: 1px solid var(--border); }
+.pg__t--link { color: var(--text); text-decoration: none; }
+.pg__t--link b span { color: var(--c); }
+.pg__t--link:hover b { text-decoration: underline; text-underline-offset: 3px; }
+/* the list: the four sit under "Work pages", indented, behind a rule in the work colour */
+.t3__sub { margin: 0 0 0 0.75rem !important; border-left: 1px solid color-mix(in srgb, var(--role-work) 55%, transparent); }
+.t3__sub li a, .t3__sub li + li a { border-top: 0; padding-block: 0.32rem; }
+.t3__sub a b { font-weight: 500; font-size: 0.88rem; }
+.t3__grp > a { border-top: 1px solid var(--border); }
+.t3__list [data-win="work"] i { color: var(--role-work); }
+@media (min-width: 900px) and (max-height: 840px) { .t3__sub li a { padding-block: 0.2rem; } }
+
+/* the bar, fourth pass (owner): a tab for every screen, in the list's order; the left / right keys step
+   through them, a digit opens its tab. Sixth pass (owner): no arrow buttons, they read as broken. A phone
+   shows the same tabs as a gauge beside the name of the screen showing (below). */
+.st__tabs, .st__now { display: none; }
+@media (min-width: 900px) {
+  .t3 .jp__status { min-height: 2.1rem; }
+  .st__tabs { display: flex; align-self: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .t3 .jp__status .st__tab { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 0.6rem; font-weight: 600; color: inherit; text-decoration: none; white-space: nowrap; }
+  .st__n { font-weight: 400; opacity: 0.6; }
+  .t3 .jp__status .st__tab:hover { background: color-mix(in srgb, var(--accent-ink) 16%, transparent); }
+  .t3 .jp__status .st__tab[aria-current] { background: var(--bg); color: var(--accent); }
+  .t3 .jp__status .st__tab[aria-current] .st__n { opacity: 0.8; }
+  .t3 .jp__status .st__tab:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -3px; }
+  .t3 .jp__status .st__tab[aria-current]:focus-visible { outline-color: var(--accent); }
+}
+@media (max-width: 1199px) { .t3 .jp__right { display: none; } }
+@media (min-width: 900px) and (max-width: 1100px) { .t3 .jp__status .st__tab { padding: 0 0.4rem; } .st__n { display: none; } }
+
+/* Elsewhere: the live page's card, as it is on production (src/styles.css), owner 30 Nov */
+.card { display: flex; flex-direction: column; gap: 0.75rem; padding: clamp(1.25rem, 3vw, 1.75rem); border: 1px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.card p { margin: 0; }
+.card__status { display: inline-flex; align-items: center; gap: 0.45rem; font: 600 0.75rem/1.4 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+.card--me { border-top-color: var(--accent); margin-top: 1.75rem; }
+.pelse .card__title { font-size: 1.2rem; }
+.elsewhere__list { display: grid; margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.elsewhere__list li + li { border-top: 1px solid var(--border); }
+.elsewhere__list a { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; column-gap: 0.85rem; min-height: 3.5rem; margin-inline: -0.5rem; padding: 0.75rem 0.5rem; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; transition: background-color 0.15s; }
+.elsewhere__list a:hover { background: var(--surface-2); }
+.elsewhere__glyph { width: 1.5rem; height: 1.5rem; color: var(--text-faint); transition: color 0.15s; }
+.elsewhere__list a:hover .elsewhere__glyph { color: var(--accent); }
+.elsewhere__text { display: grid; min-width: 0; }
+.elsewhere__name { font-weight: 650; }
+.elsewhere__what { font-size: 0.85rem; color: var(--text-muted); }
+.elsewhere__handle { font: 500 0.8rem/1.4 var(--font-mono); color: var(--text-faint); white-space: nowrap; }
+.elsewhere__handle::after { content: " ↗"; }
+.elsewhere__list a:hover .elsewhere__handle { color: var(--accent); }
+@media (max-width: 560px) { .elsewhere__list a { grid-template-columns: 1.5rem minmax(0, 1fr); } .elsewhere__handle { grid-column: 2; margin-top: 0.2rem; } }
+/* the card needs the room it has on production; the four parts of About keep two columns beside it */
+@media (min-width: 1100px) { .d2-about__in { grid-template-columns: minmax(0, 1fr) 27rem; gap: 2rem 3.5rem; } }
+@media (min-width: 900px) and (max-width: 1099px) { .d2-about__in { grid-template-columns: minmax(0, 1fr); } .d2-about aside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2.5rem; align-items: start; } .d2-about aside .card { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; } }
+
+/* ====================== L3 on a phone (fifth pass) ======================
+   Owner: under 900 px it looked like a different site. So the same parts in the same order, sized for
+   a thumb: the map on top (the same drawing folded into two rows: the way in, then the routes), the
+   list (on Home), the screen, and the green bar (the screen's name and a gauge of every screen) at the bottom
+   of the window. Nothing here applies from 900 px up. */
+.t3__crumb { display: none; }
+.em-hit { fill: transparent; stroke: none !important; }
+.em-zone path { fill: color-mix(in srgb, var(--surface) 55%, transparent); stroke: var(--border); stroke-dasharray: 4 4; }
+.entry-map--mini { max-width: 26rem; margin-inline: auto; }
+.entry-map--mini .em-zone-title { font-size: 8.5px; }
+.entry-map--mini .em-label { font-size: 11.5px; }
+.entry-map--mini .em-path .em-label { font-size: 10.5px; }
+.entry-map--mini .em-sub { font-size: 9.5px; font-weight: 500; }
+.entry-map--mini .em-site .em-sub { fill: var(--accent); } .entry-map--mini .em-lab .em-sub { fill: var(--role-lab); }
+.entry-map--mini .em-work .em-sub { fill: var(--role-work); } .entry-map--mini .em-project .em-sub { fill: var(--attack); }
+.entry-map--mini .is-here rect { stroke-width: 2.5; }
+@media (max-width: 899px) {
+  /* one column: map, screen, list, bar. Without script: map, list, then every screen */
+  .t3__map { padding: 0.5rem; }
+  .t3__frame > .jp__body { order: 2; }
+  .t3__list { order: 1; padding: 0.4rem 0.5rem 0.6rem; }
+  .js .t3__frame > .jp__body { order: 1; }
+  .js .t3__list { order: 2; padding-top: 0; }
+  .t3 .jp__status, .js .t3 .jp__status { order: 3; }
+  /* Home is the name and the list; any other screen is the screen alone, with the way back on top */
+  .js .t3__frame:not([data-cur="home"]) .t3__list { display: none; }
+  .js .s3__pages { display: none; }
+  .js .t3__list > ul:first-child { display: none; }
+  .js .t3__list > ul:first-child + h3 { margin-top: 0.4rem; }
+  .t3 .jw { padding: 1.1rem 1rem 1.3rem; }
+  .t3 .s3--home { padding-bottom: 0.9rem; }
+  .t3__list a { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; padding-block: 0.6rem; }
+  .t3__list a > * { grid-column: 1; }
+  .t3__list a::after { content: "›"; grid-column: 2; grid-row: 1 / span 3; align-self: center; font: 400 1.25rem/1 var(--font-mono); color: var(--text-faint); }
+  .t3__list a b { font-size: 1rem; font-weight: 650; }
+  .t3__sub li a, .t3__sub li + li a { padding-block: 0.5rem; }
+  .t3__sub a b { font-size: 0.95rem; font-weight: 600; }
+  .js .t3__frame:not([data-cur="home"]) .t3__crumb { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: 0 1rem 0 0.25rem; border-bottom: 1px solid var(--border); font: 400 0.7rem/1.3 var(--font-mono); color: var(--text-faint); }
+  .t3__crumb a { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0 0.75rem; font: 700 0.85rem/1 var(--font-mono); color: var(--text); text-decoration: none; }
+  .t3__crumb > span { text-align: right; }
+  .go { width: 100%; }
+  .pg li { grid-template-columns: minmax(0, 1fr) auto; }
+  .pg .go--row { grid-column: 1 / -1; justify-self: start; min-height: 2.75rem; align-items: center; }
+  .pg--work li { row-gap: 0.6rem; }
+  /* the bar: where you are, and a gauge of every screen. Each mark is a tab (the whole bar's height to
+     tap); the marks come in the list's groups (home · this site · projects · work pages); the ones
+     already passed are filled in, the one showing is the tall one. A sideways swipe steps along it */
+  .t3 .jp__status, .js .t3 .jp__status { min-height: 2.75rem; gap: 0.75rem; padding: 0 0.6rem 0 1rem; font-size: 0.8rem; }
+  .st__now { display: flex; flex: 0 0 auto; align-items: baseline; gap: 0.5rem; min-width: 0; white-space: nowrap; }
+  .st__now b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .st__now i { font-style: normal; font-weight: 400; opacity: 0.7; font-variant-numeric: tabular-nums; }
+  .st__tabs { display: flex; flex: 1 1 auto; align-self: stretch; min-width: 0; max-width: 15rem; margin-left: auto; }
+  .t3 .jp__status .st__tab { display: block; position: relative; flex: 1 1 0; min-width: 0; min-height: 2.75rem; overflow: hidden; color: transparent; white-space: nowrap; text-indent: 200%; text-decoration: none; }
+  .t3 .jp__status .st__tab::before { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: color-mix(in srgb, var(--accent-ink) 22%, transparent); transition: height 0.2s, margin 0.2s, background-color 0.2s; }
+  .t3 .jp__status .st__tab:has(~ [aria-current])::before { background: color-mix(in srgb, var(--accent-ink) 55%, transparent); }
+  .t3 .jp__status .st__tab[aria-current]::before { height: 8px; margin-top: -4px; background: var(--accent-ink); }
+  .t3 .jp__status .st__tab[data-win="way"], .t3 .jp__status .st__tab[data-win="cluster"], .t3 .jp__status .st__tab[data-win="work"] { margin-left: 0.45rem; }
+  .t3 .jp__status .st__tab:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+  @media (prefers-reduced-motion: reduce) { .t3 .jp__status .st__tab::before { transition: none; } }
+}
+@media (max-width: 899px) and (pointer: fine) { .t3__crumb > span { display: none; } }
+
+/* the projects' own scenes (src/scenes) sit in the screen's picture panel, which is already a card:
+   no frame of their own, centred */
+html.js .s3__pic .scene-card { margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* No scene on a phone (src/scenes/scenes.css), so no empty panel where it would be. */
+@media (max-width: 759.98px) { .s3__pic:has(> [data-scene]:only-child) { display: none; } }
+
+/* a phone: the map folded away until asked for (owner, 5 Dec: it took the whole first screen). What is
+   left is the map flattened into one line, a tap high: the hops as words, a request hopping along the
+   wires between them, and at the end the route of the screen showing, a box lit in its colour as in the
+   map; on the right the key that unrolls the map under the line. The way in screen unrolls it itself
+   (src/screens.ts). Without script the map simply shows. */
+.t3__fold { display: none; }
+@media (max-width: 899px) {
+  .t3__frame { --t3-tint: var(--role-work); }
+  .t3__frame[data-cur="home"], .t3__frame[data-cur="site"] { --t3-tint: var(--accent); }
+  .t3__frame[data-cur="cluster"] { --t3-tint: var(--attack); }
+  .t3__frame[data-cur="lab"] { --t3-tint: var(--role-lab); }
+  .t3__frame[data-cur="way"] { --t3-tint: var(--role-entry); }
+  /* the map unrolls: the frame's second row grows from nothing, the drawing clipped by it and not
+     squeezed (whichever drawing: ASCII mode's is a tall column of its own) */
+  .js .t3__map { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 0fr; padding: 0; transition: grid-template-rows 0.34s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .js .t3__map.is-open { grid-template-rows: auto 1fr; }
+  .js .t3__mapin { min-height: 0; padding: 0 0.5rem; overflow: hidden; visibility: hidden; opacity: 0; transition: padding-bottom 0.34s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.22s, visibility 0s 0.34s; }
+  .js .t3__map.is-open .t3__mapin { padding-bottom: 0.5rem; visibility: visible; opacity: 1; transition-delay: 0s; }
+  .js .t3__fold { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.5rem; width: 100%; min-height: max(2.75rem, 44px); padding: 0 0.4rem 0 1rem; border: 0; background: none; color: inherit; font: 400 0.7rem/1 var(--font-mono); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .t3__path, .t3__tip { grid-area: 1 / 1; min-width: 0; transition: opacity 0.2s; }
+  .t3__path { display: flex; align-items: center; gap: 0.2rem; max-width: 23rem; color: var(--role-entry); white-space: nowrap; }
+  .t3__path i { flex: none; font-style: normal; }
+  .t3__path .t3__you { color: var(--text-muted); }
+  /* a wire between two hops (the tunnel's dashed, as in the map), and the request crossing it */
+  .t3__path b { position: relative; flex: 1 1 0.75rem; min-width: 0.4rem; height: 5px; overflow: hidden; }
+  .t3__path b::before { content: ""; position: absolute; inset: 2px 0 auto; border-top: 1px solid var(--border-strong); }
+  .t3__path b.t::before { border-top-style: dashed; }
+  .t3__path b::after { content: ""; position: absolute; inset: 1px 0; border-radius: 2px; background: linear-gradient(to right, transparent calc(100% - 1rem), var(--t3-tint)); transform: translateX(-101%); }
+  .t3__dest { position: relative; flex: none; padding: 0.32rem 0.3rem; border: 1.5px solid var(--t3-tint); border-radius: 4px; background: color-mix(in srgb, var(--t3-tint) 13%, transparent); color: var(--t3-tint); font-style: normal; font-weight: 600; }
+  .t3__dest::after { content: ""; position: absolute; inset: -3px; border: 1px solid var(--t3-tint); border-radius: 6px; opacity: 0; }
+  .t3__tip { overflow: hidden; color: var(--text-faint); text-overflow: ellipsis; white-space: nowrap; opacity: 0; }
+  .t3__cta { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 1.75rem; padding: 0 0.45rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--surface); color: var(--text); font-weight: 600; }
+  .t3__chev { width: 0.4rem; height: 0.4rem; margin-top: -0.2rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.25s, margin-top 0.25s; }
+  .t3__fold[aria-expanded="true"] .t3__chev { margin-top: 0.2rem; transform: rotate(-135deg); }
+  .t3__fold[aria-expanded="true"] .t3__path { opacity: 0; }
+  .t3__fold[aria-expanded="true"] .t3__tip { opacity: 1; }
+  .t3__fold:focus-visible { outline-offset: -3px; }
+  .t3__fold:active .t3__cta { border-color: var(--accent); }
+}
+@media (max-width: 899px) and (hover: hover) { .t3__fold:hover .t3__cta { border-color: var(--accent); } }
+/* a narrow phone: the line starts at the edge, so the longest route (/cluster/) keeps its wires */
+@media (max-width: 389px) { .t3__path .t3__you, .t3__path .t3__you + b { display: none; } }
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  /* one request every 4.5 s: across each wire in turn, each hop brighter as it passes, the box at the end
+     ringing when it lands. Folded only; transform and opacity only */
+  .t3__path b::after { animation: t3-wire 4.5s linear infinite backwards; }
+  .t3__path i { animation: t3-hop 4.5s linear infinite backwards; }
+  .t3__dest::after { animation: t3-land 4.5s ease-out 2.28s infinite backwards; }
+  .t3__path b:nth-of-type(1)::after { animation-delay: 0.6s; } .t3__path i:nth-of-type(2) { animation-delay: 0.9s; }
+  .t3__path b:nth-of-type(2)::after { animation-delay: 1.02s; } .t3__path i:nth-of-type(3) { animation-delay: 1.32s; }
+  .t3__path b:nth-of-type(3)::after { animation-delay: 1.44s; } .t3__path i:nth-of-type(4) { animation-delay: 1.74s; }
+  .t3__path b:nth-of-type(4)::after { animation-delay: 1.86s; }
+  .t3__path i:nth-of-type(1) { animation-delay: 0.3s; }
+  .t3__map.is-open .t3__path *, .t3__map.is-open .t3__path *::after { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) { .js .t3__map, .js .t3__mapin, .t3__path, .t3__tip, .t3__chev { transition: none; } }
+@keyframes t3-wire { 0% { transform: translateX(-101%); } 10%, 100% { transform: translateX(101%); } }
+@keyframes t3-hop { 0%, 12%, 100% { opacity: 0.72; } 3% { opacity: 1; } }
+@keyframes t3-land { 0% { opacity: 0.9; transform: scale(0.85); } 14%, 100% { opacity: 0; transform: scale(1.12); } }

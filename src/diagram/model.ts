@@ -1,6 +1,6 @@
-// "The way in" (landing page, #entry): what a request passes on its way to each page, as data.
-// scripts/build.mjs draws it into the page (layout.ts: a wide and a phone drawing, and the stylesheet
-// that moves the traffic along it); a unit test holds README.md's diagram to the same routes.
+// "The way in" (the landing page's map, across the top of its terminal): what a request passes on its
+// way to each page, as data. scripts/build.mjs draws it into the page (layout.ts: a strip for a wide
+// screen, the same folded in two rows for a phone); a unit test holds README.md's diagram to the same routes.
 
 /** A box's colour: the path every request takes, this site's pages, the self-defending cluster's, the
  * detection lab's, the /work/ pages'. */
@@ -63,6 +63,6 @@ export function describe(): string {
   return (
     "A visitor reaches the Cloudflare edge over HTTPS; a Cloudflare Tunnel carries the request to two cloudflared " +
     "replicas inside the k3s01 VM, which opens no inbound port; the Cilium Gateway routes it by path: " +
-    `${dests.join(", ")}. Every box but this site's is a link to its page.`
+    `${dests.join(", ")}. Every box opens its screen on this page.`
   );
 }

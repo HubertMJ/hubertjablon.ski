@@ -42,7 +42,9 @@ USER root
 # libexpat 2.10.0-r0 and libxml2 2.13.9-r5 too: CVE-2026-113351, CVE-2026-117610, CVE-2026-118370
 # (libexpat) and CVE-2026-11979, CVE-2026-86138, CVE-2026-86139 (libxml2), all HIGH, 2026-11-29.
 # libxslt 1.1.43-r4, musl and musl-utils 1.2.6-r3 and zlib from the same scan (Trivy, 2026-11-29).
-RUN apk --no-cache upgrade libexpat libx11 brotli-libs curl libcurl libxml2 libxslt musl musl-utils zlib
+# busybox 1.37.0-r31 (CVE-2026-140044, fixed in r32) and libcrypto3/libssl3 3.5.9-r0
+# (CVE-2026-107494, CVE-2026-124709, fixed in 3.5.10-r0), all HIGH (Trivy, 2026-12-05).
+RUN apk --no-cache upgrade libexpat libx11 brotli-libs curl libcurl libxml2 libxslt musl musl-utils zlib busybox busybox-binsh ssl_client libcrypto3 libssl3
 
 # Our nginx.conf includes no conf.d, so the shipped default vhost is dead config. It is removed
 # rather than left in place because the base image's 10-listen-on-ipv6-by-default.sh entrypoint

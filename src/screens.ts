@@ -59,13 +59,30 @@ export function mountScreens(): void {
   const mounted = new Set<HTMLElement>();
   function scene(id: string): void {
     const slot = win(id)?.querySelector<HTMLElement>("[data-scene]");
-    if (!slot || mounted.has(slot)) return;
+    if (!slot) return;
+    if (mounted.has(slot)) { play(slot); return; }
     mounted.add(slot);
     scenes ??= import("./scenes");
     // The steps beside a scene follow its phase: the screen gets the slot's data-phase.
     const host = win(id) as HTMLElement;
     new MutationObserver(() => { if (slot.dataset.phase) host.dataset.phase = slot.dataset.phase; else delete host.dataset.phase; }).observe(slot, { attributes: true, attributeFilter: ["data-phase"] });
-    scenes.then((m) => m.mountScreenScene(slot.dataset.scene as SceneName, slot, still.matches)).catch(() => mounted.delete(slot));
+    scenes.then((m) => { m.mountScreenScene(slot.dataset.scene as SceneName, slot, still.matches); play(slot); }).catch(() => mounted.delete(slot));
+  }
+  /** A screen shown starts its scene's round at once, as a click on the picture does (the scenes are
+   * the other pages' own code, which rest a few seconds before a round of their own): a visitor
+   * stepping through the screens sees each one play. Not while one is under way, not when the visitor
+   * paused it, not under reduced motion (one still frame), not where no scene shows (a phone). */
+  const kick = new WeakMap<HTMLElement, number>();
+  function play(slot: HTMLElement): void {
+    clearTimeout(kick.get(slot));
+    kick.set(slot, window.setTimeout(() => {
+      if (still.matches || slot.dataset.phase || !slot.offsetParent || !slot.closest(".jw.is-on")) return;
+      if (slot.querySelector('[class$="__pause"][aria-pressed="true"]')) return;
+      // At the picture's middle: the cluster's attacks the node nearest the click.
+      const pic = slot.querySelector<HTMLElement>(".ascii-orb__scene, .lab-scene__scene, .ascii-hero__scene");
+      const r = pic?.getBoundingClientRect();
+      if (pic && r) pic.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    }, 250));
   }
 
   function mark(id: string): void {

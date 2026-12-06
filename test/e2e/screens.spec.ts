@@ -247,3 +247,28 @@ test("a phone's map is folded into one line until asked for: the route of the sc
   await expect.poll(() => cur(page)).toBe("home");
   await expect(fold).toHaveAttribute("aria-expanded", "false");
 });
+
+test("a scene plays the moment its screen shows, and again on coming back; one the visitor paused stays paused", async ({ page }) => {
+  test.skip(!wide(page), "the scenes show from 760 px");
+  const phase = (id: string) => page.locator(`.jw[data-w="${id}"]`).getAttribute("data-phase");
+  for (const id of ["cluster", "lab", "bridge", "flota", "labs"]) {
+    await page.goto(`/#w-${id}`);
+    await expect.poll(() => phase(id), { timeout: 1500, message: `${id}: a round within a second and a half` }).not.toBeNull();
+  }
+  // Its round over (a scene off screen waits where it is, so on screen), away and back: it plays again at once.
+  await page.goto("/#w-bridge");
+  await expect.poll(() => phase("bridge"), { timeout: 1500 }).not.toBeNull();
+  await expect.poll(() => phase("bridge"), { timeout: 15000 }).toBeNull();
+  await page.locator('.st__tab[data-win="home"]').click();
+  await page.locator('.st__tab[data-win="bridge"]').click();
+  await expect.poll(() => phase("bridge"), { timeout: 1500 }).not.toBeNull();
+  // Paused: coming back leaves it paused.
+  await page.goto("/#w-flota");
+  const pause = page.locator('.jw[data-w="flota"] .ascii-hero__pause');
+  await pause.click();
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.st__tab[data-win="home"]').click();
+  await page.locator('.st__tab[data-win="flota"]').click();
+  await page.waitForTimeout(800);
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+});

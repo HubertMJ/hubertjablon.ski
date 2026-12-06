@@ -5,7 +5,7 @@ their own deployment.
 
 | Path | What | Source |
 |---|---|---|
-| `/` | Landing page: one terminal (the map of the way in, the list of screens, a screen at a time), About | `src/landing.html`, `src/landing.ts`, `src/screens.ts`, `src/diagram/`, `src/scenes/` |
+| `/` | Landing page: one terminal (the intro, the map of the way in, the list of screens, a screen at a time), About | `src/landing.html`, `src/landing.ts`, `src/screens.ts`, `src/diagram/`, `src/scenes/` |
 | `/cluster/`, `/cluster/api` | Self-defending cluster | [self-defending-portfolio](https://github.com/HubertMJ/self-defending-portfolio) |
 | `/lab/` | Detection lab | [detection-lab](https://github.com/HubertMJ/detection-lab) |
 | `/work/` | Systems from work, as mock-ups and descriptions | [work-mockups](https://github.com/HubertMJ/work-mockups) |
@@ -15,10 +15,15 @@ Assets live under `/site-assets/`, not `/assets/`: both images sit behind one ho
 (exact) and `/site-assets/` here, `/lab/` and `/work/` to their own images, and everything else to
 self-defending-portfolio.
 
-The landing page is one terminal: across the top the map of how a request gets here (a box opens its
-screen; on a phone folded into one line until asked for), down the left the list of screens, and one
-screen at a time (Home, the way in, this site's checks, each project), with a bar of tabs at the
-bottom. The address is the state (`#w-<screen>`), so Back, links and reloads all work; arrows, digits,
+The landing page is one terminal. Its first lines are the intro: a prompt (`whoami`, typed once), the
+name (the page's one `h1`), the role and one sentence. Under it the map of how a request gets here (a
+box opens its screen; on a phone folded into one line until asked for), down the left the list of
+screens, and one screen at a time (Home, which is the six projects; the way in; this site's checks;
+each project), with a bar of tabs at the bottom. On a desktop every screen gives up the intro's height
+(`--ih` in `src/screens.css`), so all ten end inside a 1440x900 and a 1280x800 window and opening one
+never moves the page; a link to the screen already showing changes only the address. A phone shows the
+intro on Home only. About, under the terminal, is a lead, four rows (at work, after hours, how I work,
+where), the tools in three named groups (security, platform, AI) and the card of profiles elsewhere. The address is the state (`#w-<screen>`), so Back, links and reloads all work; arrows, digits,
 Esc and a swipe step through the screens (`src/screens.ts`). A project's screen shows that project's
 own scene, the same code as on its page (`src/scenes/`, fetched with the first such screen, not on a
 phone), and its green button opens the project's page.
@@ -105,7 +110,7 @@ npm run test:e2e               # playwright (desktop + phone)
   every repository that serves a page of the site (detection-lab, work-mockups). ASCII mode is DOM and
   CSS only: no canvas and no WebGL (a full-page WebGL display was tried and stuttered). On the landing
   page the mode is a TUI on one 8x16 character grid (`src/terminal/`, `src/ascii/tui.ts`): box-drawing
-  frames (the terminal, the tools, the profiles), a 96-column measure, a CSS field behind it; in the diagram a journey is always under way
+  frames (the terminal with the intro as its first rows, each group of tools, the profiles), a 96-column measure, a CSS field behind it; in the diagram a journey is always under way
   (a packet from the visitor to a destination, each box lit as it is reached), moved by the
   compositor, and under reduced motion the route to the page stays lit instead;
   `test/e2e/ascii-landing.spec.ts` holds its layout, its motion and its cost.

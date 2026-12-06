@@ -24,10 +24,6 @@
 @media (prefers-reduced-motion: reduce) { .steps li { transition: none; } [data-phase] .steps li { color: var(--text-muted); border-left-color: transparent; background: none; } [data-phase] .steps li b { color: var(--text-faint); } }
 @media (max-width: 520px) { .steps li { grid-template-columns: 1fr; gap: 0; } }
 
-.more__in { display: grid; gap: 1.1rem 2.5rem; margin-top: 1.25rem; max-width: 52rem; }
-.more__in h3 { font-size: 1rem; margin-bottom: 0.3rem; }
-.more__in p { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
-@media (min-width: 700px) { .more__in { grid-template-columns: 1fr 1fr; } }
 
 /* the vLLM screen's still: the GPUs' memory */
 .vram { font-family: var(--font-mono); display: grid; align-content: center; gap: 0.7rem; }
@@ -52,7 +48,6 @@
    the project's own page; nothing else is green and filled.
    The parts inside a screen (hops, claims, checks, the redraw) are J's rules and the drawing's rules
    are the live page's, copied here; the L3 rules follow them. */
-.s3 h1 { font-size: clamp(2.1rem, 4.4vw, 3.2rem); letter-spacing: -0.04em; }
 .r-site { --c: var(--accent); } .r-cluster { --c: var(--attack); } .r-lab { --c: var(--role-lab); } .r-work { --c: var(--role-work); } .r-way { --c: var(--role-entry); }
 /* window 0: the way in, written out. A hop is a name, a line or two, and its check if it has one */
 .hops { display: grid; gap: 0.4rem; counter-reset: hop; }
@@ -178,16 +173,6 @@ html:not(.js) .jp__edge, html:not(.js) .jp__status { display: none; }
 .dpath2 { display: flex; align-items: baseline; gap: 0.7rem; margin: 0 0 0.4rem; }
 .dpath2 code { font: 700 0.9rem/1.3 var(--font-mono); color: var(--accent); }
 .dpath2 span { font: 400 0.72rem/1.3 var(--font-mono); color: var(--text-faint); }
-.d2-about__short { margin: 0.9rem 0 1rem; max-width: 42rem; color: var(--text-muted); }
-.more summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.3rem 0.9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-weight: 600; font-size: 0.92rem; cursor: pointer; list-style: none; }
-.more summary::-webkit-details-marker { display: none; }
-.more summary::before { content: "+"; font-family: var(--font-mono); color: var(--accent); }
-.more[open] summary::before { content: "−"; }
-.more summary:hover { background: var(--surface-2); }
-.more__in { display: grid; gap: 1.1rem 2.5rem; margin-top: 1.25rem; max-width: 52rem; }
-.more__in h3 { font-size: 1rem; margin-bottom: 0.3rem; }
-.more__in p { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
-@media (min-width: 700px) { .more__in { grid-template-columns: 1fr 1fr; } }
 .d2-else { margin-top: 1.5rem; }
 .else2 a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
 .else2 li:first-child a { border-top: 0; }
@@ -285,8 +270,6 @@ svg text { text-rendering: geometricPrecision; }
 .s3__more a { color: var(--text); }
 .s3__label { margin: 0; font: 600 0.72rem/1.5 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
 .s3__label span { text-transform: none; letter-spacing: 0; font-weight: 400; }
-.s3__who { display: grid; gap: 0.5rem; }
-.s3__who .eyebrow { margin: 0; }
 .l-lead { margin: 0; max-width: 44rem; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.5; color: var(--text-muted); }
 .l-lead strong { color: var(--text); }
 .s3__pages { display: grid; gap: 0.5rem; }
@@ -319,11 +302,12 @@ svg text { text-rendering: geometricPrecision; }
 html:not(.js) .t3 .jp__status { display: none; }
 @media (min-width: 900px) {
   .t3__list a span { display: none; }
-  .t3__frame { --mh: calc((min(88rem, 100vw - 2 * var(--gutter)) - 2rem - 2px) * 0.0787 + 1.5rem + 1px); grid-template-columns: 15.5rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  .t3__map, .t3 .jp__status { grid-column: 1 / -1; }
-  .t3__list { grid-column: 1; grid-row: 2; border-right: 1px solid var(--border); }
-  .t3__frame > .jp__body { grid-column: 2; grid-row: 2; }
-  .js .t3 .jp__body { display: grid; min-height: clamp(22rem, calc(100svh - 9.6rem - var(--mh)), 42rem); }
+  .t3__frame { --mh: calc((min(88rem, 100vw - 2 * var(--gutter)) - 2rem - 2px) * 0.0787 + 1.5rem + 1px); grid-template-columns: 15.5rem minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .mi, .t3__map, .t3 .jp__status { grid-column: 1 / -1; }
+  .t3__list { grid-column: 1; grid-row: 3; border-right: 1px solid var(--border); }
+  .t3__frame > .jp__body { grid-column: 2; grid-row: 3; }
+  /* a screen is as tall as the window leaves under the header, the intro (--ih, below) and the map */
+  .js .t3 .jp__body { display: grid; min-height: clamp(22rem, calc(100svh - 9.6rem - var(--mh) - var(--ih)), 42rem); }
   .js .t3 .jw.is-on { height: 100%; }
   .js .t3 .jw.is-out { height: auto; }
   .s3--proj { grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -335,7 +319,6 @@ html:not(.js) .t3 .jp__status { display: none; }
   .s3--way .hops__routes b, .s3--way .hops__routes i { grid-column: 2; }
 }
 @media (min-width: 900px) and (max-height: 840px) {
-  .t3 h1 { font-size: 2.5rem; }
   .t3 .jw { padding-block: 1.1rem 0.8rem; gap: 0.8rem 2rem; }
   .s3--home { padding-top: 1.3rem; gap: 1rem; }
   .pg li { padding-block: 0.3rem; }
@@ -364,8 +347,6 @@ html:not(.js) .t3 .jp__status { display: none; }
 }
 /* the four path boxes light together on "The way in"; their heavy outline is enough, the dot would sit on the label */
 .entry-map--strip .em-path .em-here { display: none; }
-/* About is always open (owner, 30 Nov) */
-.more--open .more__in { margin-top: 1rem; }
 .em-joint { fill: var(--text-faint); }
 /* the strip is a little taller now; the map band gives the room back */
 @media (min-width: 900px) { .t3__map { padding-block: 0.45rem 0.35rem; } }
@@ -576,3 +557,109 @@ html.js .s3__pic .scene-card { margin: 0 auto; padding: 0; border: 0; border-rad
 @keyframes t3-wire { 0% { transform: translateX(-101%); } 10%, 100% { transform: translateX(101%); } }
 @keyframes t3-hop { 0%, 12%, 100% { opacity: 0.72; } 3% { opacity: 1; } }
 @keyframes t3-land { 0% { opacity: 0.9; transform: scale(0.85); } 14%, 100% { opacity: 0; transform: scale(1.12); } }
+
+/* ====================== The intro: the terminal answers whoami (M3; owner, 6 Dec) ======================
+   The terminal's first lines: a prompt, `whoami` typed once, and the answer: the name (the page's one
+   h1), the role, and one sentence beside them from 900 px. Home keeps only the six projects. The intro
+   is --ih tall and every screen gives up exactly that much, so on a desktop all ten still end inside
+   the window and opening one never moves the page; the taller ones get that room back from the
+   short-window spacing below. A phone shows the intro on Home only: any other screen opens as it did. */
+.mi { border-bottom: 1px solid var(--border-strong); background: var(--surface); }
+.mi__in { display: grid; gap: 0.3rem; padding: 0.75rem 1rem 0.85rem; }
+.mi h1 { margin: 0; font-size: 1.9rem; line-height: 1.1; letter-spacing: -0.035em; }
+.mi__ps { margin: 0; font: 400 0.8rem/1.5 var(--font-mono); color: var(--text-faint); white-space: nowrap; overflow: hidden; }
+.mi__ps b { color: var(--accent); font-weight: 600; }
+.mi__ps i { display: inline-block; overflow: hidden; width: 6ch; font-style: normal; white-space: nowrap; vertical-align: bottom; color: var(--text); }
+.mi__ps::after { content: ""; display: inline-block; width: 0.55em; height: 1.05em; margin-left: 0.15em; background: var(--accent); vertical-align: -0.15em; }
+.mi__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; }
+.mi__role { font: 500 0.8rem/1.4 var(--font-mono); color: var(--text-muted); }
+.mi .l-lead { margin-top: 0.2rem; text-wrap: pretty; }
+/* typed once, then the caret blinks three times and stays; nothing moves under reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .mi__ps i { animation: mi-type 0.6s steps(6) 0.3s both; }
+  .mi__ps::after { animation: mi-caret 1.1s steps(1) 0.9s 3; }
+}
+@keyframes mi-type { from { width: 0; } }
+@keyframes mi-caret { 50% { opacity: 0; } }
+.t3 { --ih: 0rem; }
+@media (min-width: 900px) {
+  /* under 1260 px wide the sentence has no room beside the name: it goes under it, and the intro is taller */
+  .t3 { --ih: 8.1rem; }
+  .mi__in { gap: 0.1rem 3rem; align-content: center; box-sizing: border-box; min-height: var(--ih); padding-block: 0; }
+  .mi .l-lead { max-width: none; margin: 0; font-size: 1.05rem; line-height: 1.45; }
+  .mi h1 { font-size: 2.1rem; }
+  /* the list is the tallest thing on Home: the tight spacing a short window already had */
+  .t3 .t3__list a { padding-block: 0.3rem 0.32rem; }
+  .t3 .t3__list h3 { margin: 0.7rem 0 0.2rem 0.75rem; }
+  .t3 .t3__sub li a { padding-block: 0.2rem; }
+  .t3 .s3--home { padding-top: 1.3rem; }
+}
+@media (min-width: 1260px) {
+  .t3 { --ih: 5.25rem; }
+  .mi__in { grid-template-columns: auto minmax(0, 1fr); }
+  .mi__ps, .mi__row { grid-column: 1; }
+  /* the role under the name, not beside it: the sentence gets the width, so it stays two lines beside
+     them at 1440 and on a laptop alike in a wider sans too (DejaVu Sans, a Linux default, took three) */
+  .mi__row { flex-direction: column; align-items: flex-start; gap: 0; }
+  .mi .l-lead { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; max-width: 52rem; }
+}
+/* a 900 px window less the intro has the room of an 816 px one: the short window's spacing */
+@media (min-width: 900px) and (min-height: 841px) and (max-height: 960px) {
+  .t3 .jw { padding-block: 0.85rem 0.55rem; gap: 0.8rem 2rem; }
+  .t3 .s3--home { padding-top: 1.3rem; }
+  .t3 .s3__pic { padding-block: 0.7rem 0.5rem; gap: 0.4rem; }
+  .t3 .s3__pic .steps li { padding-block: 0.1rem; font-size: 0.82rem; }
+  .t3 .tags { display: none; }
+  .t3 .s3--proj .s3__pic > [data-scene] { width: 100%; max-width: 30rem; margin-inline: auto; }
+  /* the cluster's scene is the tallest (24 rows): a size smaller, so its screen ends where the others do */
+  html:not(.ascii) .t3 .r-cluster .s3__pic > [data-scene] { zoom: 0.9; }
+  .t3 .s3__text { gap: 0.55rem; }
+  .t3 .s3__text .steps li { padding-block: 0.12rem; font-size: 0.8rem; }
+  .t3 .s3__text .chk__claim { font-size: 0.94rem; }
+}
+/* a laptop (1280 x 800): the intro is one line (no prompt), the scenes a size smaller, the way in's
+   lead on one line and its hops closer */
+@media (min-width: 900px) and (max-height: 840px) {
+  .t3 { --ih: 6.2rem; }
+  .t3 .t3__list { padding-block: 0.45rem 0.3rem; }
+  .t3 .t3__list a { padding-block: 0.26rem; }
+  .t3 .t3__list h3 { margin-top: 0.45rem; }
+  .mi__in { column-gap: 2rem; }
+  .mi .l-lead { font-size: 0.95rem; }
+  .mi__ps { display: none; }
+  .mi h1 { font-size: 1.8rem; }
+  /* the scenes are the projects' own, drawn on a grid of fixed cells: a size smaller is the whole card scaled */
+  html:not(.ascii) .t3 .s3--proj .s3__pic > [data-scene] { zoom: 0.8; }
+  html:not(.ascii) .t3 .r-cluster .s3__pic > [data-scene] { zoom: 0.76; }
+  .t3 .s3--proj.r-lab { grid-template-columns: minmax(0, 1fr) minmax(18rem, 1.25fr); }
+  .t3 .s3--way .s3__one { max-width: none; }
+  .t3 .s3--way .s3__head h2 { font-size: 1.45rem; }
+  .t3 .s3--way .hops { gap: 0.2rem; }
+  .t3 .s3--way .hops > li { gap: 0.1rem; }
+  /* the vLLM still: its rows a little closer, so the screen ends where the others do in a wider sans */
+  .t3 .vram { gap: 0.5rem; }
+}
+@media (min-width: 1260px) and (max-height: 840px) { .t3 { --ih: 3.4rem; } }
+/* A phone: Home's screen is now only the list (its six project rows are the list's own rows there), so
+   the emptied screen takes no room between the map and the list; and the intro shows on Home alone. */
+@media (max-width: 899px) {
+  .js .t3 .jw.s3--home { padding: 0; }
+  .js .t3__frame[data-cur="home"] .t3__list { padding-top: 0.5rem; }
+  .js .t3__frame:not([data-cur="home"]) .mi { display: none; }
+  .mi .l-lead { font-size: 1rem; }
+  .mi__role { font-size: 0.7rem; }
+}
+
+/* ---- About, rebuilt (owner, 6 Dec): a lead, then rows: the row's name on the left in the list's small
+   capitals, its text on the right, a rule between rows; the tools in three named groups. ---- */
+.ab__lead { margin: 1rem 0 0; max-width: 46rem; font-size: clamp(1.05rem, 1.5vw, 1.2rem); line-height: 1.5; color: var(--text); text-wrap: pretty; }
+.ab__rows { display: grid; margin-top: 1.4rem; max-width: 52rem; }
+.ab__row { display: grid; gap: 0.3rem 1.5rem; padding: 0.9rem 0; border-top: 1px solid var(--border); }
+.ab__row h3 { margin: 0; font: 600 0.72rem/1.9 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
+.ab__row > div { display: grid; gap: 0.6rem; min-width: 0; }
+.ab__row p { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
+@media (min-width: 700px) { .ab__row { grid-template-columns: 8.5rem minmax(0, 1fr); } }
+.ab__skills { display: grid; gap: 0.7rem; }
+.ab__grp { display: grid; gap: 0.35rem; }
+.ab__grpn { margin: 0; font: 400 0.7rem/1.4 var(--font-mono); color: var(--text-faint); }
+.ab .skills { margin: 0; padding: 0; list-style: none; }

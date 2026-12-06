@@ -119,8 +119,28 @@ html:not(.ascii) .ascii-orb__shot .ascii-orb__shot-tail { color: var(--attack); 
  * row's title, the tabs, the buttons) is in the grid's font, what is read stays as the mode sets it. */
 html.ascii .t3 { padding: var(--row) 0 0; }
 html.ascii .t3__frame { width: calc(var(--fig) * var(--cw)); max-width: none; margin: 0 0 0 calc(var(--fig-left) * var(--cw)); }
-html.ascii .t3 :is(.t3__map, .t3__list, .jw + .jw, .jp__status) { border-color: var(--frame); }
+html.ascii .t3 :is(.mi, .t3__map, .t3__list, .jw + .jw, .jp__status) { border-color: var(--frame); }
 html.ascii body #main .t3 :is(.t3__list :is(i, b, h3), .pg__t b, .s3__label, .status, .go, .st__tab, .st__now, .t3__crumb, .t3__crumb *) { font-family: var(--font-mono); font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
+/* The intro: the terminal's first rows, inside its frame, parted from the map by the frame's colour. On
+ * the grid: the prompt (a row; the caret a cell), the name large (tui.css's h1: three cells a letter,
+ * two on a phone) and the role under it (a row); the sentence is read, so it is set as the mode sets
+ * what is read, under them, or beside them where the map's strip shows (1280 px). */
+html.ascii .mi { background: none; }
+html.ascii .mi__in { display: block; min-height: 0; padding: 0 0 var(--row); }
+html.ascii body #main .mi :is(.mi__ps, .mi__ps *, .mi__role) { font-family: var(--font-mono); font-size: var(--cell); line-height: var(--row); letter-spacing: 0; font-weight: 400; }
+html.ascii .mi__ps { display: block; }
+html.ascii .mi__ps b { font-weight: 700; }
+html.ascii .mi__ps i { width: calc(6 * var(--cw)); }
+html.ascii .mi__ps::after { width: var(--cw); height: var(--row); margin: 0; vertical-align: bottom; }
+html.ascii .mi h1 { margin: 0; }
+html.ascii .mi__row { display: block; }
+html.ascii .mi__role { display: block; color: var(--text-muted); }
+html.ascii body #main .mi .l-lead { max-width: calc(88 * var(--cw)); margin: var(--row) 0 0; color: var(--text); }
+@media (min-width: 1280px) {
+  html.ascii .mi__in { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(6 * var(--cw)); }
+  html.ascii .mi :is(.mi__ps, .mi__row) { grid-column: 1; }
+  html.ascii body #main .mi .l-lead { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; margin: 0; }
+}
 /* A phone's tabs are the gauge's marks: no words to set. */
 @media (max-width: 899px) { html.ascii body #main .t3 .jp__status :is(.st__tab, .st__tab *) { font-size: 0; } }
 
@@ -150,14 +170,23 @@ html.ascii .d2-about__in { width: calc(var(--col) * var(--cw)); display: grid; g
 html.ascii .d2-about aside:not(.card) { display: block; }
 html.ascii .d2-about aside .card { margin-top: calc(2 * var(--row)); }
 html.ascii body #main .d2-about :is(.dpath2, .dpath2 *) { font-family: var(--font-mono); font-size: var(--cell); line-height: var(--row); letter-spacing: 0; }
-html.ascii .d2-about .more__in { max-width: none; gap: var(--row) calc(4 * var(--cw)); margin-top: var(--row); }
-html.ascii .d2-about .more__in h3 { margin: 0; }
+/* The lead, then the four rows: a row's name in the grid's font (beside its words from 700 px, in a
+ * column of 14 cells), a row of space between rows, no rules. */
+html.ascii body #main .ab__lead { max-width: calc(80 * var(--cw)); margin: 0; }
+html.ascii .ab__rows { max-width: none; gap: var(--row); margin-top: var(--row); }
+html.ascii .ab__row { grid-template-columns: minmax(0, 1fr); gap: 0 calc(2 * var(--cw)); padding: 0; border: 0; }
+html.ascii .ab__row > div { gap: var(--row); }
+@media (min-width: 700px) { html.ascii .ab__row { grid-template-columns: calc(14 * var(--cw)) minmax(0, 1fr); } }
+html.ascii .ab__row h3 { line-height: 24px; color: var(--text-muted); }
 html.ascii .about__sub { margin: var(--row) 0; }
-/* What I work with: an aligned list on the grid, a marker and the words in one colour, in columns of
- * 27 cells, as many as the column beside the profiles holds (two on a desktop, three in the measure,
- * one on a phone, as wide as the phone's column); a longer name wraps under its own first letter. The
- * last item, alone on its row, takes two columns where there are two, so the longest name stays on
- * one line. */
+/* What I work with: three lists (security, platform, AI), each a box of its own titled by its frame
+ * with the group's name, so the name above it is for a screen reader only. In a box an aligned list on
+ * the grid, a marker and the words in one colour, in columns of 27 cells, as many as the column beside
+ * the profiles holds (one beside the words on a desktop, three or four in the column under them, one on
+ * a phone, as wide as the phone's column); a longer name wraps under its own first letter. A last item
+ * alone on its row takes two columns where there are two or more, so the longest name stays on one line. */
+html.ascii .ab__skills, html.ascii .ab__grp { display: block; }
+html.ascii .ab__grpn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 html.ascii .skills { display: grid; grid-template-columns: repeat(auto-fill, calc(25 * var(--cw))); gap: 0 calc(2 * var(--cw)); margin: 0; container-type: inline-size; }
 html.ascii .skills li { padding: 0 0 0 calc(2 * var(--cw)); text-indent: calc(-2 * var(--cw)); border: 0; background: none; color: var(--text); font-weight: 700; }
 html.ascii .skills li::before { content: "▸ "; color: var(--accent); }
@@ -165,7 +194,7 @@ html.ascii .skills li::after { content: none; }
 /* The list is a box of its own, titled by its frame: the heading above it says it again, for a screen reader only. */
 html.ascii .about__sub#skills { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 html.ascii .skills.tui-box { margin-top: var(--row); }
-@container (min-width: 416px) { html.ascii .skills li:last-child { grid-column: span 2; } }
+@container (min-width: 416px) { html.ascii .skills li:last-child:nth-child(odd) { grid-column: span 2; } }
 @container (max-width: 415.98px) { html.ascii .skills li { width: 100cqw; } }
 /* Where else to find me: each profile a line of name and handle, with what is there under it. */
 html.ascii .elsewhere { position: relative; top: auto; }

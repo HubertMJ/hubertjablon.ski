@@ -6,6 +6,8 @@
 //   the current one marked), the map (a box is a link to its screen; the box of the screen showing is
 //   the heavy one, and a dot of traffic runs to it) and, on a phone, a sideways swipe on the screen.
 // - On a phone the bar is the name of the screen showing and a gauge of every screen (the tabs).
+// - Above the map the intro (the name, the page's h1): every screen fits under it on a desktop, so
+//   opening one never moves the page; on a phone it shows on Home only (src/screens.css).
 // - A change of screen redraws the screen only, in rows of shade characters; never under reduced motion.
 // - A screen with a scene (data-scene) gets the project's own, the first time it is shown (src/scenes,
 //   a chunk of its own, fetched then).
@@ -176,6 +178,16 @@ export function mountScreens(): void {
     const changed = id !== cur;
     show(id, true);
     if (changed) win(id)?.focus({ preventScroll: true });
+  });
+  // A link to the screen already showing (four of the map's boxes open the way in, Cluster API the
+  // cluster's screen, "This site" is Home on a fresh page) has nothing to open, so it must not move the
+  // page either: the browser's own step to the fragment is cancelled and only the address is kept.
+  // A desktop's: on a phone a screen opens as it always did.
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement | SVGAElement>('a[href^="#w-"]'), href = a?.getAttribute("href") ?? "";
+    if (!a || href.slice(3) !== cur || phone.matches || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (location.hash !== href) history.replaceState(null, "", href);
   });
   addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement | null;

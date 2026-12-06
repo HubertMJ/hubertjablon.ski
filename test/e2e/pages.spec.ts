@@ -51,12 +51,22 @@ test.describe("landing page", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
-  test("About lives here alone, always open: four parts and the tools; the old #skills link lands on them", async ({ page }) => {
+  test("About lives here alone, always open: a lead, four rows and the tools in three named groups; the old #skills link lands on them", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#about .more__in h3")).toHaveText(["Detection", "Building with AI", "The platform", "At home"]);
-    for (const p of await page.locator("#about .more__in p").all()) await expect(p).toBeVisible();
+    await expect(page.locator("#about .ab__lead")).toContainText("security engineer since March 2020");
+    await expect(page.locator("#about .ab__row > h3")).toHaveText(["At work", "After hours", "How I work", "Where"]);
+    expect(await page.locator("#about .ab__row").evaluateAll((rows) => rows.map((r) => r.querySelectorAll("p").length))).toEqual([3, 1, 1, 1]);
+    for (const p of await page.locator("#about .ab__row p").all()) await expect(p).toBeVisible();
     await expect(page.locator("#about details")).toHaveCount(0);
-    await expect(page.locator("#about .skills li").first()).toHaveText("Kubernetes (k3s)");
+    // The employer is a tool in the list, never named in the prose.
+    expect(await page.locator("#about .ab__text").textContent()).not.toMatch(/SecureVisio/);
+    await expect(page.locator("#about .ab__grpn")).toHaveText(["Security", "Platform", "AI"]);
+    expect(await page.locator("#about ul.skills").evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll("li")].map((li) => li.textContent)))).toEqual([
+      ["SIEM correlation rules", "MITRE ATT&CK", "SecureVisio", "Falco & Kyverno", "OpenSearch", "cosign & Trivy"],
+      ["Kubernetes (k3s)", "Cilium", "Argo CD", "Proxmox", "pfSense & VLANs", "Ansible", "GitHub Actions", "PowerShell", "Grafana, Loki & VictoriaMetrics"],
+      ["vLLM on GPUs", "AI coding agents", "AI workflows & MCP", "REST API integrations"],
+    ]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('a[href="/cluster/#about"]')).toHaveCount(0);
     await page.goto("/#skills");
     await expect(page).toHaveURL(/\/#skills$/);
@@ -293,10 +303,10 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   await expect(dg).toContainText("Cloudflare");
   await expect(dg).toContainText("Detection");
   await expect(dg).toContainText("Work pages");
-  // The name is the title itself, set large: no banner over it; the terminal, the tools and the card in frames.
+  // The name is the title itself, set large: no banner over it; the terminal, the three lists of tools and the card in frames.
   await expect(page.locator(".ascii-banner")).toHaveCount(0);
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(page.locator(".box__frame")).toHaveCount(3);
+  await expect(page.locator(".box__frame")).toHaveCount(5);
   // Sized once its font is in (a frame later at most).
   await expect.poll(() => dg.evaluate((el) => el.scrollWidth <= (el.parentElement as HTMLElement).clientWidth + 1)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -323,7 +333,7 @@ test("ASCII mode: a link turns it on, the diagram is drawn in characters, typing
   // On a phone: five taps on the title turn it on, five more turn it off.
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator(".box__frame")).toHaveCount(3);
+  await expect(page.locator(".box__frame")).toHaveCount(5);
   for (let i = 0; i < 5; i++) await page.locator("main h1").click();
   await expect(page.locator("html")).not.toHaveClass(/ascii/);
   await expect(page.locator(".box__frame")).toHaveCount(0);

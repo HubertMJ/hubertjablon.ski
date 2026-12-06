@@ -4,7 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 // Layout (what shows: on a phone the map is folded away until asked for): at phone and desktop widths nothing overflows sideways, the cell is 8 px, the header and
 // About share one column's edges and the terminal the figure's (wider, for the map's strip and the
 // list beside a screen), both centred on the axis, on whole cells; every box is a whole number of
-// cells and its frame of box-drawing characters is exactly its box, and no text leaves its box. Motion: packets
+// cells and its frame of box-drawing characters is exactly its box, and no text leaves its box. The
+// intro (the prompt, the name, the role, the sentence) is the terminal's first rows, inside its frame;
+// the tools are three boxes, each titled with its group's name. Motion: packets
 // and flashes are the compositor's, the field is CSS, there is no canvas and no WebGL, nothing moves
 // off screen or in a hidden tab, scrolling on a slow phone and on a desktop runs no long task, and
 // the page never scrolls by itself.
@@ -95,13 +97,13 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/?ascii=1");
     await expect(page.locator("pre.ascii-dg:not([hidden])")).toContainText("Visitor");
-    await expect(page.locator(".box__frame")).toHaveCount(3);
+    await expect(page.locator(".box__frame")).toHaveCount(5);
     await page.waitForTimeout(400);
     expect(await cellPx(page), `${w}x${h} cell`).toBe(8);
     const l = await layout(page);
     expect(l.wide, `${w}x${h} overflowing`).toEqual([]);
     expect(l.scrollW, `${w}x${h} scrollWidth`).toBe(l.clientW);
-    expect(l.boxes.map((b) => b.title)).toEqual(["hubertjablon.ski", "what I work with", "elsewhere"]);
+    expect(l.boxes.map((b) => b.title)).toEqual(["hubertjablon.ski", "security", "platform", "ai", "elsewhere"]);
     for (const b of l.boxes) {
       expect(b.w % 8, `${w}x${h} ${b.title}: width ${b.w} on the cell`).toBeLessThan(0.01);
       expect(b.h % 16, `${w}x${h} ${b.title}: height ${b.h} on the row`).toBeLessThan(0.01);
@@ -115,20 +117,39 @@ async function checkLayout(page: Page, sizes: [number, number][]) {
     for (const [name, x] of Object.entries(l.mids)) expect(Math.abs(x - l.axis), `${w}x${h}: ${name} off the axis by ${(x - l.axis).toFixed(1)} px`).toBeLessThanOrEqual(8);
     expect(l.lefts.column % 8, `${w}x${h}: column on a cell`).toBe(0);
     expect(l.lefts.terminal % 8, `${w}x${h}: terminal on a cell`).toBe(0);
-    expect(l.eyebrows.length).toBe(2);
-    for (const e of l.eyebrows) { expect(e.close, `${w}x${h}: an eyebrow's closing bracket`).toMatch(/\]──/); expect(e.right, `${w}x${h}: an eyebrow on screen`).toBeLessThanOrEqual(w); }
-    // What I work with: a box framed and titled on the grid, in columns of 25 cells and two of gap, each item a row of its own
-    // (one row, or two where a name is longer than its column), every one as the page has it, in order.
-    const skills = await page.locator("#about .skills li").evaluateAll((els) => {
-      // From the box's content edge: the frame keeps two columns between it and the words.
-      const list = els[0].parentElement!, x0 = list.getBoundingClientRect().left + parseFloat(getComputedStyle(list).paddingLeft);
-      return els.map((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent, at: (r.left - x0) / 8, h: r.height, before: getComputedStyle(e, "::before").content }; });
+    // The intro is the terminal's first rows, inside its frame (a row and two cells in from it): the
+    // prompt a row on the grid's cells, the name the page's one h1 on whole rows, the role a row, and
+    // the map under them all.
+    const intro = await page.evaluate(() => {
+      const box = (sel: string): DOMRect => document.querySelector(sel)!.getBoundingClientRect();
+      const frame = box(".t3__frame"), mi = box(".t3__frame > .mi"), ps = box(".mi__ps"), who = box(".mi__ps b"), h1 = box(".mi h1"), role = box(".mi__role"), lead = box(".mi .l-lead"), map = box(".t3__map");
+      return { h1s: document.querySelectorAll("h1").length, top: mi.top - frame.top, left: mi.left - frame.left, right: frame.right - mi.right, ps: ps.height, who: Math.abs(who.width / 24 - 8) <= 0.05, h1: h1.height % 16, role: role.height % 16, order: [ps.top, h1.top, role.top, mi.bottom, map.top], lead: lead.bottom <= mi.bottom && lead.right <= mi.right + 0.5 && lead.height > 0 };
     });
-    expect(skills.map((x) => x.text), `${w}x${h}: the list as the page has it`).toEqual(["Kubernetes (k3s)", "SecureVisio", "SIEM correlation rules", "MITRE ATT&CK", "AI workflows & MCP", "REST API integrations", "Ansible", "GitHub Actions", "PowerShell", "Proxmox", "Grafana, Loki & VictoriaMetrics"]);
-    for (const x of skills) {
-      expect(x.at % 27, `${w}x${h}: ${x.text} at a column's start`).toBe(0);
-      expect(x.h, `${w}x${h}: ${x.text} on one row`).toBe(16);
-      expect(x.before, `${w}x${h}: ${x.text} marked`).toBe('"▸ "');
+    expect(intro, `${w}x${h}: the intro in the terminal's frame`).toMatchObject({ h1s: 1, top: 16, left: 16, right: 16, ps: 16, who: true, h1: 0, role: 0, lead: true });
+    expect([...intro.order].sort((a, b) => a - b), `${w}x${h}: the prompt, the name, the role, then the map`).toEqual(intro.order);
+    expect(l.eyebrows.length).toBe(1);
+    for (const e of l.eyebrows) { expect(e.close, `${w}x${h}: an eyebrow's closing bracket`).toMatch(/\]──/); expect(e.right, `${w}x${h}: an eyebrow on screen`).toBeLessThanOrEqual(w); }
+    // What I work with: three boxes, each framed and titled on the grid with its group's name (the
+    // name above it is then a screen reader's alone), in columns of 25 cells and two of gap, each item
+    // a row of its own, every one as the page has it, in order.
+    const groups = await page.locator("#about ul.skills").evaluateAll((lists) => lists.map((list) => {
+      // From the box's content edge: the frame keeps two columns between it and the words.
+      const x0 = list.getBoundingClientRect().left + parseFloat(getComputedStyle(list).paddingLeft);
+      const name = list.parentElement!.querySelector(".ab__grpn")!.getBoundingClientRect();
+      return { title: (list as HTMLElement).dataset.title, name: [name.width, name.height], items: [...list.querySelectorAll("li")].map((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent, at: (r.left - x0) / 8, h: r.height, before: getComputedStyle(e, "::before").content }; }) };
+    }));
+    expect(groups.map((g) => [g.title, ...g.items.map((x) => x.text)]), `${w}x${h}: the lists as the page has them`).toEqual([
+      ["security", "SIEM correlation rules", "MITRE ATT&CK", "SecureVisio", "Falco & Kyverno", "OpenSearch", "cosign & Trivy"],
+      ["platform", "Kubernetes (k3s)", "Cilium", "Argo CD", "Proxmox", "pfSense & VLANs", "Ansible", "GitHub Actions", "PowerShell", "Grafana, Loki & VictoriaMetrics"],
+      ["ai", "vLLM on GPUs", "AI coding agents", "AI workflows & MCP", "REST API integrations"],
+    ]);
+    for (const g of groups) {
+      expect(g.name, `${w}x${h}: ${g.title}'s name is its frame's title, not drawn twice`).toEqual([1, 1]);
+      for (const x of g.items) {
+        expect(x.at % 27, `${w}x${h}: ${x.text} at a column's start`).toBe(0);
+        expect(x.h, `${w}x${h}: ${x.text} on one row`).toBe(16);
+        expect(x.before, `${w}x${h}: ${x.text} marked`).toBe('"▸ "');
+      }
     }
     // Straight: every drawn run at the cell's advance, frames the width of their boxes, text inside
     // them; then again with a node focused (its popup drawn too).
@@ -159,7 +180,7 @@ test("the normal look is untouched when the mode is off, and the grid comes and 
   expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), frames: document.querySelectorAll(".box__frame").length, cols: document.documentElement.style.getPropertyValue("--cols"), border: getComputedStyle(document.querySelector(".t3__frame")!).borderTopWidth }))).toEqual({ font: false, frames: 0, cols: "", border: "1px" });
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).toHaveClass(/ascii/);
-  await expect(page.locator(".box__frame")).toHaveCount(3);
+  await expect(page.locator(".box__frame")).toHaveCount(5);
   expect(await page.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily.includes("LabMono"), cols: Number(document.documentElement.style.getPropertyValue("--cols")) > 0, border: getComputedStyle(document.querySelector(".t3__frame")!).borderTopWidth }))).toEqual({ font: true, cols: true, border: "0px" });
   await page.keyboard.type("ascii");
   await expect(page.locator("html")).not.toHaveClass(/ascii/);

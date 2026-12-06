@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The landing page's terminal (src/screens.ts, src/screens.css): the map of the way in across the top,
 // the list down the left, one screen at a time, the bar of tabs at the bottom. The address is the
-// state (#w-<screen>); every control is a link.
+// state (#w-<screen>); every control is a link. Above the map the intro, the terminal's first lines:
+// the name (the page's one h1), the role and one sentence.
 
 const IDS = ["home", "way", "site", "cluster", "lab", "work", "vllm", "bridge", "flota", "labs"];
 const cur = (page: Page) => page.locator("[data-term]").getAttribute("data-cur");
@@ -13,7 +14,10 @@ test("one screen at a time: Home first, and every screen in order behind the add
   await page.goto("/");
   expect(await page.locator(".jw").evaluateAll((ws) => ws.map((w) => (w as HTMLElement).dataset.w))).toEqual(IDS);
   expect(await shown(page)).toEqual(["home"]);
-  await expect(page.locator("h1")).toHaveText("Hubert Jabłoński");
+  // The name is the intro's, the page's one h1; Home is the six projects alone.
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("[data-term] > .mi h1")).toHaveText("Hubert Jabłoński");
+  await expect(page.locator('.jw[data-w="home"] :is(h1, .eyebrow, .l-lead)')).toHaveCount(0);
   for (const id of IDS) {
     await page.goto(`/#w-${id}`);
     await expect.poll(() => cur(page)).toBe(id);
@@ -142,6 +146,127 @@ test("a link to a screen opens it with the map (a phone's folded row) in view, n
   expect(map!.y + map!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
 
+test("the intro: a prompt, the name as the page's one h1, the role and the sentence, the terminal's first lines", async ({ page }) => {
+  // (A desktop window tall enough for the prompt's row: on a laptop's, 840 px and under, the intro is one line without it.)
+  if (wide(page)) await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const mi = page.locator("[data-term] > .mi");
+  await expect(mi).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(mi.locator("h1")).toHaveText("Hubert Jabłoński");
+  await expect(mi).toHaveAccessibleName("Hubert Jabłoński");
+  await expect(mi.locator(".mi__role")).toHaveText("Cyber security engineer · Rzeszów, Poland");
+  await expect(mi.locator(".l-lead")).toHaveText("I build the tools my team reaches for every day, from labs on demand to AI agents on our own GPUs. The hard part should be easy for whoever comes next.");
+  await expect(mi.locator(".l-lead strong")).toHaveText("the tools my team reaches for every day");
+  // The prompt is decoration (the name answers it): hidden from a screen reader.
+  await expect(mi.locator(".mi__ps")).toHaveText("visitor@hubertjablon.ski:~$ whoami");
+  await expect(mi.locator(".mi__ps")).toHaveAttribute("aria-hidden", "true");
+  // Above the map, the frame's first row, and nothing of it past its own box.
+  const [a, b, lead] = [await mi.boundingBox(), await page.locator(".t3__map").boundingBox(), await mi.locator(".l-lead").boundingBox()];
+  expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y + 1);
+  expect(lead!.y + lead!.height).toBeLessThanOrEqual(a!.y + a!.height);
+  // Typed once, the caret blinks three times; under reduced motion nothing moves.
+  expect(await page.evaluate(() => document.querySelector(".mi__ps")!.getAnimations({ subtree: true }).map((x) => [(x as CSSAnimation).animationName, (x.effect as KeyframeEffect).getComputedTiming().iterations]).sort())).toEqual([["mi-caret", 3], ["mi-type", 1]]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  expect(await page.evaluate(() => document.querySelector(".mi")!.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(mi.locator(".mi__ps")).toHaveText("visitor@hubertjablon.ski:~$ whoami");
+});
+
+test("on a desktop the intro's sentence is two lines beside the name at 1440x900 and 1280x800", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "desktop sizes");
+  for (const [w, h] of [[1440, 900], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    const m = await page.evaluate(() => {
+      const lead = document.querySelector(".mi .l-lead")!, r = document.createRange();
+      r.selectNodeContents(lead);
+      const box = lead.getBoundingClientRect(), mi = document.querySelector(".mi")!.getBoundingClientRect(), row = document.querySelector(".mi__row")!.getBoundingClientRect();
+      return { lines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, beside: box.left >= row.right, inside: box.top >= mi.top && box.bottom <= mi.bottom, ih: mi.height };
+    });
+    expect(m, `${w}x${h}`).toMatchObject({ lines: 2, beside: true, inside: true });
+    // The band is as tall as the screens gave up for it (--ih, and its rule under it).
+    expect(m.ih, `${w}x${h} intro height`).toBeCloseTo(h > 840 ? 85 : 55.4, 0);
+  }
+});
+
+test("a link to the screen already showing does not move the page: a map box, the list, a tab at 1440x900", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a desktop's");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const map = page.locator("svg.entry-map:visible");
+  const y = () => page.evaluate(() => scrollY);
+  // Scrolled a little, so a jump to the screen's top (or the terminal's) would show.
+  await page.evaluate(() => scrollTo({ top: 60, behavior: "instant" }));
+  expect(await y()).toBe(60);
+  // "This site" is Home on a fresh page: the address takes the screen's name, the page stays, and Back leaves the site as before (no entry added).
+  const entries = await page.evaluate(() => history.length);
+  await map.locator('a[data-node="home"]').click();
+  await expect(page).toHaveURL(/#w-home$/);
+  expect(await cur(page)).toBe("home");
+  expect(await y()).toBe(60);
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+  // Opening a screen from the map does not move the page either: every screen fits under the intro.
+  await map.locator('a[data-node="visitor"]').click();
+  await expect.poll(() => cur(page)).toBe("way");
+  await expect(page.locator(".jp__body.is-redrawing")).toHaveCount(0);
+  expect(await y()).toBe(60);
+  // The other three boxes of the path open the screen already showing: nothing moves, nothing redraws.
+  for (const node of ["edge", "cloudflared", "gateway", "visitor"]) {
+    await map.locator(`a[data-node="${node}"]`).click();
+    await page.waitForTimeout(150);
+    expect(await y(), node).toBe(60);
+    expect(await cur(page)).toBe("way");
+    await expect(page.locator(".jp__body.is-redrawing")).toHaveCount(0);
+  }
+  await page.locator('.t3__list a[data-win="way"]').click();
+  await page.locator('.st__tab[data-win="way"]').click();
+  expect(await y()).toBe(60);
+  // Cluster API opens the cluster's screen; with it showing, both of its boxes leave the page where it is.
+  await map.locator('a[data-node="api"]').click();
+  await expect.poll(() => cur(page)).toBe("cluster");
+  await expect(page.locator(".jp__body.is-redrawing")).toHaveCount(0);
+  for (const node of ["api", "cluster"]) {
+    await map.locator(`a[data-node="${node}"]`).click();
+    await page.waitForTimeout(150);
+    expect(await y(), node).toBe(60);
+  }
+  await expect(page).toHaveURL(/#w-cluster$/);
+  // And from the top of the page, through every screen: the page never leaves it.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  for (const id of IDS) {
+    await page.locator(`.st__tab[data-win="${id}"]`).click();
+    await expect.poll(() => cur(page)).toBe(id);
+    expect(await y(), id).toBe(0);
+  }
+});
+
+test("on a phone the intro shows on Home only: any other screen opens as it did, the terminal's first row the map's", async ({ page }) => {
+  test.skip(wide(page), "a phone's");
+  await page.goto("/");
+  const mi = page.locator("[data-term] > .mi"), top = () => page.evaluate(() => { const t = document.querySelector("[data-term]")!.getBoundingClientRect(), m = document.querySelector(".t3__map")!.getBoundingClientRect(); return Math.round(m.top - t.top); });
+  await expect(mi).toBeVisible();
+  await expect(mi.locator("h1")).toBeVisible();
+  await expect(mi.locator(".l-lead")).toBeVisible();
+  // Home is the intro, the folded map, then the list at once: the emptied screen takes no room.
+  expect(await page.locator('.jw[data-w="home"]').evaluate((w) => w.getBoundingClientRect().height)).toBe(0);
+  expect(await top()).toBeGreaterThan(40);
+  for (const id of ["lab", "way", "work", "flota"]) {
+    await page.goto(`/#w-${id}`);
+    await expect.poll(() => cur(page)).toBe(id);
+    await expect(mi).toBeHidden();
+    expect(await top(), `${id}: the map is the terminal's first row`).toBeLessThanOrEqual(1);
+  }
+  // By a tap from Home too, and back on Home it is there again.
+  await page.goto("/");
+  await page.locator('.t3__list a[data-win="cluster"]').click();
+  await expect.poll(() => cur(page)).toBe("cluster");
+  await expect(mi).toBeHidden();
+  await page.locator(".t3__crumb a").click();
+  await expect.poll(() => cur(page)).toBe("home");
+  await expect(mi).toBeVisible();
+});
+
 test("on a desktop every screen fits 1440x900 and 1280x800 with the bar on screen", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "desktop sizes");
   for (const [w, h] of [[1440, 900], [1280, 800]]) {
@@ -152,6 +277,9 @@ test("on a desktop every screen fits 1440x900 and 1280x800 with the bar on scree
       await page.evaluate(() => scrollTo(0, 0));
       const bottom = await page.locator("[data-term]").evaluate((t) => t.getBoundingClientRect().bottom);
       expect(bottom, `${w}x${h} ${id}`).toBeLessThanOrEqual(h + 1);
+      // Under the intro, which is on screen with it; and the page has nothing to scroll sideways.
+      await expect(page.locator("[data-term] > .mi h1")).toBeInViewport({ ratio: 1 });
+      expect(await page.locator(".jp__status").evaluate((b) => b.getBoundingClientRect().bottom), `${w}x${h} ${id}: the bar`).toBeLessThanOrEqual(h);
     }
   }
 });

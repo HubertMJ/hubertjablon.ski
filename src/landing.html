@@ -49,6 +49,16 @@
        A phone has the same parts: the map folded in two rows (and folded away until asked for), the list
        on Home, the bar of tabs. -->
   <div class="t3__frame" data-term data-cur="home" id="top" data-title="hubertjablon.ski">
+    <!-- The terminal's own first lines: a prompt, `whoami` typed once, and the answer: the name (the
+         page's one h1), the role and one sentence. Every screen's height gives up the intro's, so on a
+         desktop opening a screen never moves the page; a phone shows it on Home only. -->
+    <div class="mi" role="group" aria-labelledby="mi-name">
+      <div class="mi__in">
+        <p class="mi__ps" aria-hidden="true" data-grid-words><b>visitor@hubertjablon.ski</b>:~$ <i>whoami</i></p>
+        <div class="mi__row"><h1 id="mi-name">Hubert Jabłoński</h1><span class="mi__role">Cyber security engineer · Rzeszów, Poland</span></div>
+        <p class="l-lead">I build <strong>the tools my team reaches for every day</strong>, from labs on demand to AI agents on our own GPUs. The hard part should be easy for whoever comes next.</p>
+      </div>
+    </div>
     <div class="t3__map">
       <!-- A phone: the map folded away into one line until asked for: the hops as words, a request
            hopping along them, and the route of the screen showing as the lit box at its end. -->
@@ -74,11 +84,6 @@
     <div class="jp__body">
 
         <article class="jw s3 s3--home is-on" id="w-home" data-w="home" data-title="Home" tabindex="-1">
-          <div class="s3__who">
-            <p class="eyebrow">Cyber security engineer · Rzeszów, Poland</p>
-            <h1>Hubert Jabłoński</h1>
-            <p class="l-lead">I build systems that <strong>defend themselves</strong> and detection that <strong>still holds when the attacker changes things</strong>.</p>
-          </div>
           <div class="s3__pages">
             <h2 class="s3__label" id="projects-title">Six projects <span>· two running live, four built and run at work (their code isn't public)</span></h2>
             <ul class="pg">
@@ -333,20 +338,19 @@ The following checks were performed on each of these signatures:
   </div>
 </section>
 
-<section class="d2-about" id="about" aria-labelledby="about-title">
+<section class="d2-about ab" id="about" aria-labelledby="about-title">
   <div class="wrap d2-about__in">
     <div>
       <p class="dpath2"><code>/</code><span>hubertjablon.ski</span></p>
       <h2 id="about-title">About me</h2>
-      <div class="more more--open">
-        <div class="more__in">
-          <div><h3>Detection</h3><p>I have been a Cyber Security Engineer at SecureVisio in Rzeszów since March 2020. I started on the detection side: SIEM correlation rules based on MITRE ATT&amp;CK, generating events and reading the logs to see what a rule really catches, and incident-handling scenarios for SOC teams.</p></div><div><h3>Building with AI</h3><p>Much of my work today. A workflow I created uses AI to convert public NIST-based compliance rules into a format SecureVisio imports; what it produced ships with the application. I am designing a broader one in which AI builds the product's content, and an MCP module that lets AI work with SecureVisio directly.</p></div><div><h3>The platform</h3><p>I designed the system that builds demo environments on demand, and I keep the demo platform and the internal environments running, from the hardware in the server room up. I write the team's tools and their CI/CD pipelines. If I have done something twice, the third time a script does it.</p></div><div><h3>At home</h3><p>A Proxmox server, where this site lives too: the k3s cluster that defends itself in public and the SIEM that watches it, each in its own VLAN, with a Cloudflare Tunnel as the only way in.</p></div>
-        </div>
+      <div class="ab__text">
+        <p class="ab__lead">I have been a security engineer since March 2020. I started by writing detection rules, and I still judge most things the way I judged those: does it hold up when somebody actually tries it?</p>
+        <div class="ab__rows"><div class="ab__row"><h3>At work</h3><div><p>I began on the detection side: SIEM correlation rules based on MITRE ATT&amp;CK, generating the events myself and reading the logs to see what a rule really catches, and incident-handling scenarios for SOC teams.</p><p>Then I took on the ground those things stand on. I designed the system that builds training and demo labs on demand, two hundred of them reached through one address, and I keep that platform running from the hardware in the server room up.</p><p>Much of my work today is with AI. Several language models are served from one machine with four GPUs behind a single endpoint. An AI agent on the git forge answers when someone mentions it in an issue, and a fleet of AI coding sessions works on one project under a manager and a guard. A workflow I created uses AI to turn public NIST-based compliance rules into content the product imports; what it produced ships with the application. Next is an MCP module that lets AI work with the product directly.</p></div></div><div class="ab__row"><h3>After hours</h3><div><p>A Proxmox server at home, where this site lives too. On it runs a k3s cluster that defends itself in public: you can open a shell in a sandbox pod and watch the pod get deleted within seconds. A SIEM on its own VM records what happened, and a detection lab checks which rules still fire when every copy of a program has a new hash and a new name. Each sits in its own VLAN, with a Cloudflare Tunnel as the only way in.</p></div></div><div class="ab__row"><h3>How I work</h3><div><p>I write the team's tools and their CI/CD pipelines: if I have done something twice, the third time a script does it. Automation gets its limits before it gets work: a budget, an allowlist, a stop switch. And I would rather give you a command to run than a claim to believe, so the pages here come with one.</p></div></div><div class="ab__row"><h3>Where</h3><div><p>Rzeszów, Poland. The code is on GitHub; the work history, and the way to reach me, on LinkedIn.</p></div></div></div>
       </div>
     </div>
     <aside>
       <h3 class="eyebrow" id="skills">What I work with</h3>
-      <ul class="skills" data-title="what I work with"><li>Kubernetes (k3s)</li><li>SecureVisio</li><li>SIEM correlation rules</li><li>MITRE ATT&amp;CK</li><li>AI workflows &amp; MCP</li><li>REST API integrations</li><li>Ansible</li><li>GitHub Actions</li><li>PowerShell</li><li>Proxmox</li><li>Grafana, Loki &amp; VictoriaMetrics</li></ul>
+      <div class="ab__skills"><div class="ab__grp"><p class="ab__grpn">Security</p><ul class="skills" data-title="security"><li>SIEM correlation rules</li><li>MITRE ATT&amp;CK</li><li>SecureVisio</li><li>Falco &amp; Kyverno</li><li>OpenSearch</li><li>cosign &amp; Trivy</li></ul></div><div class="ab__grp"><p class="ab__grpn">Platform</p><ul class="skills" data-title="platform"><li>Kubernetes (k3s)</li><li>Cilium</li><li>Argo CD</li><li>Proxmox</li><li>pfSense &amp; VLANs</li><li>Ansible</li><li>GitHub Actions</li><li>PowerShell</li><li>Grafana, Loki &amp; VictoriaMetrics</li></ul></div><div class="ab__grp"><p class="ab__grpn">AI</p><ul class="skills" data-title="ai"><li>vLLM on GPUs</li><li>AI coding agents</li><li>AI workflows &amp; MCP</li><li>REST API integrations</li></ul></div></div>
       <aside class="card card--me pelse" aria-labelledby="elsewhere-title" data-title="elsewhere">
         <p class="card__status">Elsewhere</p>
         <h3 class="card__title" id="elsewhere-title">Where else to find me</h3>

@@ -598,8 +598,10 @@ html.js .s3__pic .scene-card { margin: 0 auto; padding: 0; border: 0; border-rad
   .t3 { --ih: 5.25rem; }
   .mi__in { grid-template-columns: auto minmax(0, 1fr); }
   .mi__ps, .mi__row { grid-column: 1; }
-  /* two lines beside the name, at 1440 and on a laptop alike */
-  .mi .l-lead { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; max-width: 44rem; }
+  /* the role under the name, not beside it: the sentence gets the width, so it stays two lines beside
+     them at 1440 and on a laptop alike in a wider sans too (DejaVu Sans, a Linux default, took three) */
+  .mi__row { flex-direction: column; align-items: flex-start; gap: 0; }
+  .mi .l-lead { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; max-width: 52rem; }
 }
 /* a 900 px window less the intro has the room of an 816 px one: the short window's spacing */
 @media (min-width: 900px) and (min-height: 841px) and (max-height: 960px) {
@@ -634,6 +636,8 @@ html.js .s3__pic .scene-card { margin: 0 auto; padding: 0; border: 0; border-rad
   .t3 .s3--way .s3__head h2 { font-size: 1.45rem; }
   .t3 .s3--way .hops { gap: 0.2rem; }
   .t3 .s3--way .hops > li { gap: 0.1rem; }
+  /* the vLLM still: its rows a little closer, so the screen ends where the others do in a wider sans */
+  .t3 .vram { gap: 0.5rem; }
 }
 @media (min-width: 1260px) and (max-height: 840px) { .t3 { --ih: 3.4rem; } }
 /* A phone: Home's screen is now only the list (its six project rows are the list's own rows there), so
